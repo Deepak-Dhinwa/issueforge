@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IssueForge · Deepak Dhinwa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..600&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --accent:#2bbfab; --accent-ink:#0f7a69;
+  --hair:#e5e5e5; --chip:#0000001a; --chip-soft:#f5f5f5;
+  --ink:#1a1a1a; --ink-soft:#413d3c; --meta:#666; --caption:#999;
+  --hero:#262d34;
+  --display:"Archivo","Helvetica Neue",Helvetica,Arial,sans-serif;
+  --body:"Inter","Helvetica Neue",Helvetica,Arial,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --hl:1.5px solid var(--hair);
+}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#000;font-family:var(--body);-webkit-font-smoothing:antialiased}
+.page{max-width:1280px;margin:0 auto;padding:0 40px}
+.cap{font-family:var(--mono);text-transform:uppercase;letter-spacing:1.4px;font-size:13px}
+.chip{display:inline-block;font-family:var(--mono);font-size:10px;font-weight:500;letter-spacing:1px;text-transform:uppercase;
+  background:var(--chip);color:#000;padding:6px 9px;line-height:1;white-space:nowrap}
+.chip.soft{background:var(--chip-soft)}
+.chip.teal{background:#e7f6f8;color:var(--accent-ink)}
+.btn{display:inline-block;font-family:var(--mono);font-size:13px;letter-spacing:.42px;text-transform:uppercase;padding:13px 18px;
+  text-decoration:none;color:#000;box-shadow:inset 0 0 0 1.5px #000;line-height:1}
+.btn.accent{background:var(--accent);color:#fff;box-shadow:none}
+
+/* nav */
+.nav{display:flex;justify-content:space-between;align-items:center;padding:18px 0}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--display);font-stretch:118%;font-weight:500;font-size:21px;letter-spacing:-.3px}
+.logo svg{width:24px;height:24px}
+.navlinks{display:flex}
+.navlinks span{font-family:var(--mono);font-size:12px;letter-spacing:1.4px;text-transform:uppercase;padding:9px 16px;
+  box-shadow:inset 0 0 0 1px #000;margin-left:-1px;background:#fff}
+.navlinks span.on{background:var(--accent);color:#fff;box-shadow:none;margin-left:6px}
+
+/* hero */
+.hero{position:relative;background:var(--hero);color:#fff;overflow:hidden;min-height:560px;display:flex;flex-direction:column;justify-content:space-between;padding:26px 34px 0}
+.hero:before{content:"";position:absolute;inset:0;
+  background:
+   radial-gradient(60% 55% at 78% 28%,#5d6a70cc 0%,transparent 70%),
+   radial-gradient(45% 40% at 22% 85%,#7a5a3a99 0%,transparent 70%),
+   radial-gradient(40% 35% at 60% 95%,#c98a5266 0%,transparent 70%),
+   linear-gradient(180deg,#1d2329 0%,#2c343b 55%,#1a1e22 100%)}
+.hero:after{content:"";position:absolute;inset:0;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");opacity:.16;mix-blend-mode:overlay}
+.hero > *{position:relative;z-index:1}
+.hero .top{display:flex;justify-content:space-between;gap:20px}
+.hero .top .cap{font-size:12.5px;margin:0}
+.hero .top .cap b{font-weight:400}
+.hero h1{font-family:var(--display);font-stretch:118%;font-weight:500;font-size:92px;line-height:.92;letter-spacing:-3px;margin:120px 0 28px;max-width:1120px}
+.hero h1 em{font-style:normal;color:#ffffff85}
+.hero .lede-row{display:grid;grid-template-columns:1.25fr 1fr;gap:40px;align-items:end;padding-bottom:30px}
+.hero .lede{font-size:18.5px;line-height:1.38;letter-spacing:.3px;margin:0;color:#ffffffe6;max-width:640px}
+.hero .lede:before{content:"↘ "}
+.hero dl{margin:0;display:grid;grid-template-columns:86px 1fr;gap:8px 16px;font-size:14px}
+.hero dt{font-family:var(--mono);font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:#ffffff99;padding-top:2px}
+.hero dd{margin:0;color:#fff;line-height:1.35}
+.hero dd a{color:#fff;text-decoration:none;border-bottom:1px solid #ffffff66}
+.strip{display:flex;border-top:1.5px solid #fff;margin:0 -34px}
+.strip .lab{flex:0 0 150px;padding:14px 20px;font-family:var(--mono);font-size:12px;letter-spacing:1.4px;text-transform:uppercase;border-right:1.5px solid #fff;line-height:1.3}
+.strip .items{display:flex;flex:1;overflow:hidden}
+.strip .items span{flex:1 0 auto;padding:17px 20px;font-family:var(--display);font-stretch:118%;font-weight:500;font-size:17px;border-right:1px solid #ffffff40;white-space:nowrap;text-align:center}
+.strip .items span:last-child{border-right:0}
+
+/* sections */
+section.s{margin-top:72px}
+.sh{display:grid;grid-template-columns:1.2fr 1fr;gap:30px;border:var(--hl);padding:20px}
+.sh h2{font-family:var(--display);font-stretch:118%;font-weight:500;font-size:56px;letter-spacing:-1.2px;line-height:1.1;margin:0 0 10px}
+.sh .r{padding-top:6px;font-size:19px;line-height:1.3;letter-spacing:.5px;color:var(--meta)}
+.box{border:var(--hl);border-top:0}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr)}
+.stat{padding:20px 20px 24px;border-right:var(--hl)}
+.stat:last-child{border-right:0}
+.stat b{display:block;font-family:var(--display);font-stretch:118%;font-weight:500;font-size:54px;letter-spacing:-1.6px;line-height:1;margin:22px 0 12px}
+.stat b small{font-size:26px;color:var(--caption);letter-spacing:-.5px}
+.stat span:last-child{display:block;font-size:14.5px;line-height:1.4;color:var(--ink-soft)}
+
+/* architecture */
+.flow{display:grid}
+.node{padding:20px 18px 22px;border-right:var(--hl);position:relative}
+.node:last-child{border-right:0}
+.node .num{font-family:var(--mono);font-size:11px;letter-spacing:1px;color:var(--caption)}
+.node h3{font-family:var(--display);font-stretch:118%;font-weight:500;font-size:23px;letter-spacing:-.4px;margin:30px 0 10px}
+.node p{margin:0 0 14px;font-size:13.6px;line-height:1.45;color:var(--ink-soft)}
+.node .chip{background:var(--chip-soft)}
+.node:not(:last-child):after{content:"→";position:absolute;right:-9px;top:17px;background:#fff;font-size:15px;padding:0 2px;line-height:1}
+.rail{display:flex;flex-wrap:wrap;gap:8px;padding:16px 20px;border-top:var(--hl)}
+.rail .chip b{font-weight:600}
+code{font-family:var(--mono);font-size:.86em;background:var(--chip-soft);padding:1px 5px}
+
+/* gradient cards */
+.cards{display:grid;grid-template-columns:repeat(3,1fr)}
+.card{position:relative;color:#fff;padding:22px 20px 24px;min-height:470px;overflow:hidden;display:flex;flex-direction:column}
+.card:after{content:"";position:absolute;inset:0;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");opacity:.22;mix-blend-mode:overlay;pointer-events:none}
+.card > *{position:relative;z-index:1}
+.g1{background:radial-gradient(80% 60% at 20% 15%,#9b7a86 0%,transparent 70%),radial-gradient(70% 60% at 85% 95%,#c79a63 0%,transparent 70%),linear-gradient(170deg,#6f5865,#8d6a57)}
+.g2{background:radial-gradient(70% 55% at 80% 10%,#8fa3a3 0%,transparent 70%),radial-gradient(80% 60% at 15% 95%,#7d7350 0%,transparent 70%),linear-gradient(170deg,#4a6466,#5e6a55)}
+.g3{background:radial-gradient(75% 55% at 75% 15%,#a58792 0%,transparent 70%),radial-gradient(80% 60% at 25% 95%,#9a7f73 0%,transparent 70%),linear-gradient(170deg,#7a6170,#8a7570)}
+.card .cap{font-size:11px;color:#ffffffcc}
+.card h3{font-family:var(--body);font-weight:400;font-size:32px;letter-spacing:-.6px;line-height:1.12;margin:12px 0 26px}
+.card h3 span{border-bottom:1.5px solid #fff}
+.term{background:#fff;color:var(--ink);border-radius:10px;box-shadow:0 24px 60px #00000038;margin-top:auto;overflow:hidden}
+.term .bar,.window .bar{display:flex;gap:6px;align-items:center;padding:10px 12px;border-bottom:1px solid #00000014}
+.term .bar i,.window .bar i{width:8px;height:8px;border-radius:50%;background:#00000024;display:block}
+.term .bar span,.window .bar span{margin-left:auto;font-family:var(--mono);font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--caption)}
+.term ul{list-style:none;margin:0;padding:8px 16px 10px}
+.term li{font-size:13.3px;line-height:1.48;padding:8px 0 8px 18px;position:relative;color:var(--ink-soft);border-bottom:1px solid #00000010}
+.term li:last-child{border-bottom:0}
+.term li:before{content:"→";position:absolute;left:0;top:8px;color:var(--accent-ink);font-size:12px}
+.term li b{color:#000;font-weight:600}
+
+/* results */
+.results{display:grid;grid-template-columns:1fr 1.08fr}
+.rows{border-right:var(--hl)}
+.row{display:grid;grid-template-columns:52px 1fr;gap:6px;padding:22px 20px;border-bottom:var(--hl);font-size:17px;line-height:1.42;letter-spacing:.2px;color:var(--ink)}
+.row:last-child{border-bottom:0}
+.row .chip{justify-self:start;align-self:start;margin-top:3px}
+.row b{font-weight:600;color:#000}
+.panel{padding:20px;background:#f7f7f7}
+.panel .cap{font-size:11px;color:var(--meta)}
+.panel h3{font-family:var(--display);font-stretch:118%;font-weight:500;font-size:26px;letter-spacing:-.5px;margin:8px 0 16px}
+table.t{width:100%;border-collapse:collapse;font-size:13.6px;background:#fff;box-shadow:inset 0 0 0 1.5px var(--hair)}
+table.t th{font-family:var(--mono);font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--meta);text-align:left;font-weight:500;padding:12px;background:#9999991a;border-bottom:1px solid #99999940}
+table.t td{padding:12px;border-bottom:1px solid #99999940;color:var(--ink);vertical-align:top}
+table.t tr:last-child td{border-bottom:0}
+table.t td.num{font-family:var(--mono);white-space:nowrap}
+table.t tr.hi td{background:#e7f6f8}
+table.t tr.hi td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.window{background:#fff;border-radius:10px;box-shadow:0 24px 60px #0000002e;overflow:hidden}
+.window pre{margin:0;padding:14px 16px 16px;font-family:var(--mono);font-size:12px;line-height:1.75;color:var(--ink);white-space:pre-wrap}
+.window pre .k{font-weight:500;color:#000} .window pre .d{color:var(--caption)} .window pre .w{font-weight:600;color:#000} .window pre .o{color:var(--accent-ink);font-weight:500}
+
+/* gallery */
+.gallery{display:grid;gap:20px;padding:20px}
+.gallery figure{margin:0}
+.gallery .img{background:#f5f5f5;aspect-ratio:16/10;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:10px}
+.gallery.dark .img{background:#161820}
+.gallery img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.gallery figcaption{margin-top:12px}
+.gallery figcaption p{margin:8px 0 0;font-size:15.5px;color:var(--ink)}
+
+/* footer */
+footer{margin-top:96px;border-top:var(--hl);padding-top:40px}
+.ft{display:grid;grid-template-columns:1fr 1fr 1fr;gap:40px}
+.ctas{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.col{border-top:1.5px solid #000;padding-top:10px}
+.col .cap{font-size:10.5px;color:var(--meta)}
+.col p{margin:12px 0 0;font-size:14.5px;line-height:1.5;color:var(--ink)}
+.col .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.word{font-family:var(--display);font-stretch:118%;font-weight:500;color:#e5e5e5;font-size:150px;letter-spacing:-6px;line-height:.85;margin:70px 0 0;white-space:nowrap;overflow:hidden}
+.legal{display:flex;justify-content:space-between;padding:18px 0 26px;font-family:var(--mono);font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--meta)}
+@media (max-width:960px){
+  .page{padding:0 16px}
+  .hero{padding:20px 18px 0}.strip{margin:0 -18px}
+  .hero h1{font-size:52px;letter-spacing:-1.5px;margin-top:70px}
+  .hero .lede-row,.sh,.results,.ft{grid-template-columns:1fr}
+  .stats,.cards{grid-template-columns:1fr}
+  .flow{grid-template-columns:1fr !important}.node{border-right:0;border-bottom:var(--hl)}.node:after{display:none}
+  .gallery{grid-template-columns:1fr !important}.rows{border-right:0;border-bottom:var(--hl)}
+  .stat{border-right:0;border-bottom:var(--hl)}
+  .word{font-size:72px;letter-spacing:-2px}.strip .lab{flex-basis:100px}
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <nav class="nav">
+    <div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="16" height="16" fill="none" stroke="#000" stroke-width="3"/><rect x="13" y="13" width="16" height="16" fill="#000"/></svg>Deepak Dhinwa</div>
+    <div class="navlinks"><span>Project 01 / 11</span><span>AI agents</span><span class="on">Poster</span></div>
+  </nav>
+
+  <header class="hero">
+    <div class="top"><p class="cap"><b>Autonomous SWE agent</b> &nbsp;·&nbsp; Multi-agent LLM &nbsp;·&nbsp; GitHub automation</p><p class="cap">December 2026</p></div>
+    <div>
+      <h1>Open an issue.<br><em>Get a pull request</em> back.</h1>
+      <div class="lede-row">
+        <p class="lede">A self-hosted AI software engineer for Python repositories. A Planner, a Coder and a Reviewer read a GitHub issue, locate the code that matters, write a fix with tests, check it against an independent test run and open a pull request that explains itself, with its cost on it.</p>
+        <dl>
+          <dt>Project</dt><dd>IssueForge</dd>
+          <dt>Role</dt><dd>Extended an MIT-licensed open-source agent: rebrand, dashboard, ONNX retrieval, Claude adapter, Azure deploy</dd>
+          <dt>Links</dt><dd><a href="https://github.com/Deepak-Dhinwa/issueforge">github.com/Deepak-Dhinwa/issueforge ↗</a><br><a href="https://github.com/Deepak-Dhinwa/issueforge-test-repo/pulls?q=is%3Apr">Live PRs on the test repo ↗</a></dd>
+        </dl>
+      </div>
+    </div>
+    <div class="strip"><div class="lab">Built<br>with</div><div class="items"><span>Multi-agent</span><span>Claude</span><span>Gemini</span><span>FastAPI</span><span>Celery</span><span>Postgres</span><span>Docker</span></div></div>
+  </header>
+
+  <section class="s">
+    <div class="sh"><div><h2>At a glance</h2><span class="chip">Key results</span></div><div class="r">The numbers that matter, measured on held-out data or real runs.</div></div>
+    <div class="box"><div class="stats"><div class="stat"><span class="chip soft">A</span><b>5<small>/5</small></b><span>real issues turned into tested, reviewed PRs with no manual edits</span></div><div class="stat"><span class="chip soft">B</span><b>$0.03</b><span>average model cost per pull request (Sonnet plans, Haiku codes)</span></div><div class="stat"><span class="chip soft">C</span><b>~45<small>s</small></b><span>average issue-to-PR time, 33 s to about a minute</span></div><div class="stat"><span class="chip soft">D</span><b>552</b><span>automated tests, none needing an API key</span></div></div></div>
+  </section>
+
+  <section class="s">
+    <div class="sh"><div><h2>From webhook to pull request</h2><span class="chip">Architecture</span></div><div class="r">One run per issue. Every plan, tool call and review is written to Postgres and shown live on the dashboard.</div></div>
+    <div class="box"><div class="flow" style="grid-template-columns:repeat(6,1fr)"><div class="node"><div class="num">01 / 06</div><h3>Gateway</h3><p>HMAC-verified webhook, duplicate deliveries dropped, repo allowlist, run queued, <code>202</code> back.</p><span class="chip">FastAPI · Redis</span></div><div class="node"><div class="num">02 / 06</div><h3>Workspace</h3><p>Clone, branch <code>issueforge/issue-N</code>, exact file:line from tracebacks, PageRank repo map, semantic index, baseline tests.</p><span class="chip">tree-sitter · Chroma · ONNX MiniLM</span></div><div class="node"><div class="num">03 / 06</div><h3>Planner</h3><p>Reads the issue with the most trusted context first; posts root cause and plan on the issue.</p><span class="chip">Claude Sonnet</span></div><div class="node"><div class="num">04 / 06</div><h3>Coder</h3><p>ReAct tool loop: semantic search, grep, read, edit, run tests, under one shared budget.</p><span class="chip">Claude Haiku</span></div><div class="node"><div class="num">05 / 06</div><h3>Verify</h3><p>The orchestrator re-runs the suite itself and classifies against the baseline: passed, regression, pre-existing.</p><span class="chip">pytest · sandbox</span></div><div class="node"><div class="num">06 / 06</div><h3>Reviewer</h3><p>Fresh context, diff plus verdict. Can send it back once; a testable concern must come back with a test.</p><span class="chip">Claude Sonnet</span></div></div><div class="rail"><span class="chip soft"><b>Ship</b> commit, push, PR with verdict + cost</span><span class="chip soft"><b>Audit</b> runs · run_steps · webhook_events in Postgres</span><span class="chip soft"><b>Sandbox</b> no network, read-only, non-root, paused between commands</span><span class="chip soft"><b>Budget</b> $ · tokens · calls · wall clock, shared by all agents</span></div></div>
+  </section>
+
+  <section class="s">
+    <div class="sh"><div><h2>The work</h2><span class="chip">What was built</span></div><div class="r">Three tracks of engineering, from data to a running system.</div></div>
+    <div class="cards"><article class="card g1"><span class="cap">01 · Agent system</span><h3><span>Three agents, one budget</span></h3><div class="term"><div class="bar"><i></i><i></i><i></i><span>Agent system</span></div><ul><li><b>Planner, Coder, Reviewer</b>, each with its own provider and model, so the expensive loop runs on a cheap model.</li><li>Localization layered by trust: traceback locations, a <b>PageRank repo map</b>, grep, then semantic search over 8 languages.</li><li>Model failure falls back once to the provider's fallback model; the Coder keeps its edits through the switch.</li></ul></div></article><article class="card g2"><span class="cap">02 · Platform</span><h3><span>Built to run, not just demo</span></h3><div class="term"><div class="bar"><i></i><i></i><i></i><span>Platform</span></div><ul><li><b>New web dashboard</b> (Jinja + HTMX, no build step): overview, live run timeline, repositories with one-click Run, settings, health.</li><li>Embeddings moved from PyTorch to <b>ONNX Runtime</b>: same vectors, about half the worker image and memory; a full run peaks near 550 MB.</li><li>Claude adapter updated to current models and prices; settings switch provider per agent without a restart.</li></ul></div></article><article class="card g3"><span class="cap">03 · Safety and evaluation</span><h3><span>Trust the tests, not the agent</span></h3><div class="term"><div class="bar"><i></i><i></i><i></i><span>Safety and evaluation</span></div><ul><li>Signed webhooks, allowlist enforced twice, token-gated manual trigger, de-duplication so a retry never opens two PRs.</li><li>Verdict comes from an <b>independent test run</b>, never from the agent's own claim.</li><li>Eval harness: 15 cases scored on <b>hidden tests</b>, with obfuscated variants and planner / reviewer / retrieval ablations.</li></ul></div></article></div>
+  </section>
+
+  <section class="s">
+    <div class="sh"><div><h2>Five issues, five pull requests</h2><span class="chip">Results</span></div><div class="r">Live runs · issueforge-test-repo</div></div>
+    <div class="box"><div class="results"><div class="rows"><div class="row"><span class="chip">01</span><span>Each PR adds <b>tests</b>, reports the independent test run, and carries the Reviewer's verdict and the run's cost.</span></div><div class="row"><span class="chip">02</span><span>Found the <b>real root cause</b> when the symptom pointed elsewhere: a search crash traced to <code>page_count</code> rounding down, one function away.</span></div><div class="row"><span class="chip">03</span><span>Handled a <b>judgement call</b> (cancelled orders counted as revenue) and a <b>multi-file feature</b> (CSV export) as well as plain bugs.</span></div><div class="row"><span class="chip">04</span><span>Every branch was checked out, its tests run and the change tried by hand before being called done; PR #2 is merged.</span></div></div>
+      <div class="panel"><span class="cap">Live runs · issueforge-test-repo</span><h3>Issue in, PR out</h3><table class="t">
+<tr><th>Issue</th><th>Kind</th><th>PR</th><th>Steps</th><th>Cost</th><th>Time</th></tr>
+<tr class="hi"><td>Cancelling an order doesn't restock every item</td><td>bug</td><td class="num">#2 merged</td><td class="num">7</td><td class="num">$0.032</td><td class="num">54 s</td></tr>
+<tr><td>Search crashes under 10 results</td><td>bug, cause elsewhere</td><td class="num">#4</td><td class="num">8</td><td class="num">$0.028</td><td class="num">~1 min</td></tr>
+<tr><td>Report counts cancelled orders as revenue</td><td>judgement call</td><td class="num">#6</td><td class="num">6</td><td class="num">$0.027</td><td class="num">40 s</td></tr>
+<tr><td>FLAT5 coupon makes total negative</td><td>bug</td><td class="num">#9</td><td class="num">6</td><td class="num">$0.023</td><td class="num">33 s</td></tr>
+<tr><td>Add a CSV export of orders</td><td>feature, multi-file</td><td class="num">#10</td><td class="num">6</td><td class="num">$0.037</td><td class="num">45 s</td></tr>
+</table>
+<div class="window" style="margin-top:18px"><div class="bar"><i></i><i></i><i></i><span>PR #2 · issueforge/issue-1</span></div><pre><span class="k">root cause</span>    OrderBook.cancel → inventory.release(sku, <span class="o">1</span>)  <span class="d">not line.qty</span>
+<span class="k">red</span>           2 new regression tests: <span class="o">2 failed</span>, 7 passed
+<span class="k">green</span>         <span class="w">36 passed</span>  <span class="d">independent run by the orchestrator, exit 0</span>
+<span class="k">reviewer</span>      fix addresses root cause  <span class="d">confidence: high</span>
+<span class="k">run</span>           7 steps · 51,068 tokens · merged</pre></div></div></div></div>
+  </section>
+
+  
+
+  <footer>
+    <div class="ft">
+      <div class="ctas"><a class="btn accent" href="https://github.com/Deepak-Dhinwa/issueforge">View on GitHub ↗</a><a class="btn" href="https://deepakdhinwa.me">deepakdhinwa.me ↗</a></div>
+      <div class="col"><span class="cap">Run it</span><p>Double-click <code>IssueForge.cmd</code>. It writes <code>.env</code>, starts Docker, builds the stack and opens <code>localhost:8000/dashboard</code>. Add a repository, press <b>Run</b> on an issue.</p></div>
+      <div class="col"><span class="cap">Next</span><p>Plan approval before coding, replies to PR review comments, fixing CI on its own PR, and an OpenAI / Azure OpenAI provider.</p></div>
+    </div>
+    <div class="ft" style="margin-top:34px"><div></div><div class="col" style="grid-column:span 2"><span class="cap">Stack</span><div class="chips"><span class="chip soft">Python 3.12</span><span class="chip soft">FastAPI</span><span class="chip soft">Celery</span><span class="chip soft">Redis</span><span class="chip soft">PostgreSQL</span><span class="chip soft">SQLAlchemy</span><span class="chip soft">Alembic</span><span class="chip soft">Docker Compose</span><span class="chip soft">tree-sitter</span><span class="chip soft">ChromaDB</span><span class="chip soft">ONNX Runtime</span><span class="chip soft">Anthropic SDK</span><span class="chip soft">Gemini SDK</span><span class="chip soft">Jinja</span><span class="chip soft">HTMX</span><span class="chip soft">Caddy</span><span class="chip soft">Azure VM</span></div></div></div>
+    <div class="word">IssueForge</div>
+    <div class="legal"><span>Deepak Dhinwa · IIT Bombay</span><span>IssueForge</span><span>github.com/Deepak-Dhinwa</span></div>
+  </footer>
+</div>
+</body>
+</html>
