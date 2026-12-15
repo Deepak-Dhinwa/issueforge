@@ -2,7 +2,7 @@
 agent/providers/anthropic_provider.py
 Anthropic Claude adapter for the LLMProvider interface.
 
-Default model: claude-opus-4-8 (most capable for long-horizon agentic coding),
+Default model: claude-opus-5-5 (the current Opus),
 DEFAULT_MODELS["anthropic"] in agent/providers/__init__.py.
 Uses adaptive thinking + the effort parameter; both are degraded gracefully if
 the configured model doesn't support them. Credentials resolve from the
@@ -23,27 +23,70 @@ from .base import (
 )
 
 
-# Input / output price per 1M tokens. Used only for the budget controller's
-# USD cap — keep in sync with current pricing, treat as approximate.
+# Input / output price per 1M tokens. Used for the budget controller's USD cap
+# and the cost shown on runs and PRs — keep in sync with current pricing
+# (https://platform.claude.com/docs/en/about-claude/pricing), treat as
+# approximate. A model missing here is costed at _UNKNOWN_PRICE, on the high
+# side on purpose, so the spend cap errs towards stopping early.
 PRICING: dict[str, tuple[float, float]] = {
-    "claude-fable-5":   (10.0, 50.0),
-    "claude-opus-4-8":  (5.0, 25.0),
-    "claude-opus-4-7":  (5.0, 25.0),
-    "claude-opus-4-6":  (5.0, 25.0),
+    "claude-fable-5-2":  (8.0, 40.0),
+    "claude-fable-5-1":  (10.0, 50.0),
+    "claude-fable-5":    (10.0, 50.0),
+    "claude-opus-5-5":   (4.0, 20.0),
+    "claude-opus-5":     (5.0, 25.0),
+    "claude-opus-4-8":   (5.0, 25.0),
+    "claude-opus-4-7":   (5.0, 25.0),
+    "claude-opus-4-6":   (5.0, 25.0),
+    "claude-sonnet-5-5": (2.0, 10.0),
+    "claude-sonnet-5":   (2.0, 10.0),
     "claude-sonnet-4-6": (3.0, 15.0),
-    "claude-haiku-4-5": (1.0, 5.0),
+    "claude-haiku-5-5":  (0.10, 0.50),
+    "claude-haiku-4-5":  (1.0, 5.0),
+}
+_UNKNOWN_PRICE = (5.0, 25.0)
+
+# Models priced higher for a prompt above a size: (threshold, (in, out)).
+# Claude Haiku 5.5 costs $0.50 / $2.50 for a prompt over 100K tokens.
+_LONG_PROMPT_PRICING: dict[str, tuple[int, tuple[float, float]]] = {
+    "claude-haiku-5-5": (100_000, (0.50, 2.50)),
 }
 
-# Models that accept output_config.effort and adaptive thinking. Anything not
-# listed gets a plain request (no effort / no thinking) so we never 400.
+# Models that accept output_config.effort. Anything not listed gets no effort
+# parameter, so we never 400.
 _EFFORT_MODELS = {
-    "claude-fable-5", "claude-opus-4-8", "claude-opus-4-7",
-    "claude-opus-4-6", "claude-opus-4-5", "claude-sonnet-4-6",
+    "claude-fable-5-2", "claude-fable-5-1", "claude-fable-5",
+    "claude-opus-5-5", "claude-opus-5",
+    "claude-opus-4-8", "claude-opus-4-7", "claude-opus-4-6", "claude-opus-4-5",
+    "claude-sonnet-5-5", "claude-sonnet-5", "claude-sonnet-4-6",
+    "claude-haiku-5-5",
 }
+# Models that take thinking={"type": "adaptive"}. On the 5.x models it is also
+# what they do when the parameter is left out; Opus 4.6-4.8 and Sonnet 4.6
+# need it sent to think at all.
 _ADAPTIVE_THINKING_MODELS = {
-    "claude-fable-5", "claude-opus-4-8", "claude-opus-4-7",
-    "claude-opus-4-6", "claude-sonnet-4-6",
+    "claude-fable-5-2", "claude-fable-5-1", "claude-fable-5",
+    "claude-opus-5-5", "claude-opus-5",
+    "claude-opus-4-8", "claude-opus-4-7", "claude-opus-4-6",
+    "claude-sonnet-5-5", "claude-sonnet-5", "claude-sonnet-4-6",
+    "claude-haiku-5-5",
 }
+# Models known not to think unless asked with a budget. Every other model
+# (the adaptive ones above and any newer id) may think by default.
+_NON_THINKING_PREFIXES = ("claude-3", "claude-haiku-4-5", "claude-sonnet-4-5",
+                          "claude-opus-4-5", "claude-opus-4-1", "claude-opus-4-0",
+                          "claude-sonnet-4-0")
+
+# Thinking tokens count against max_tokens. The callers size max_tokens for
+# the answer alone (the Reviewer asks for 1,024), so a model that thinks
+# first could spend the whole limit thinking and return a cut-off answer.
+# This many tokens are added on top of the caller's limit for a thinking
+# model; they are billed only if used. Same idea as GEMINI_THINKING_BUDGET in
+# the Gemini adapter. 0 adds nothing.
+ANTHROPIC_THINKING_HEADROOM = int(os.getenv("ANTHROPIC_THINKING_HEADROOM", "8192"))
+
+
+def _thinks(model: str) -> bool:
+    return not model.startswith(_NON_THINKING_PREFIXES)
 
 
 class AnthropicProvider:
@@ -59,7 +102,9 @@ class AnthropicProvider:
         # spending wall-clock on backoff inside a single call. See the matching
         # note in gemini_provider.
         max_retries: int = int(os.getenv("ANTHROPIC_MAX_RETRIES", "1")),
-        timeout: float = 120.0,
+        # Room for a thinking model to think and then answer in one
+        # non-streaming call (see ANTHROPIC_THINKING_HEADROOM).
+        timeout: float = 300.0,
     ) -> None:
         try:
             import anthropic
@@ -88,6 +133,8 @@ class AnthropicProvider:
         tools: list[ToolSpec],
         max_tokens: int,
     ) -> LLMResponse:
+        if _thinks(self.model) and ANTHROPIC_THINKING_HEADROOM > 0:
+            max_tokens = max_tokens + ANTHROPIC_THINKING_HEADROOM
         kwargs: dict = dict(
             model=self.model,
             max_tokens=max_tokens,
@@ -184,7 +231,10 @@ class AnthropicProvider:
             raise ProviderError(f"Anthropic count_tokens error: {e}") from e
 
     def cost_usd(self, usage: Usage) -> float:
-        p_in, p_out = PRICING.get(self.model, (5.0, 25.0))
+        p_in, p_out = PRICING.get(self.model, _UNKNOWN_PRICE)
+        long = _LONG_PROMPT_PRICING.get(self.model)
+        if long and usage.input_tokens > long[0]:
+            p_in, p_out = long[1]
         return usage.input_tokens / 1e6 * p_in + usage.output_tokens / 1e6 * p_out
 
     # ── helpers ────────────────────────────────────────────────────────────────

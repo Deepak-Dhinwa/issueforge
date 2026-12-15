@@ -253,7 +253,7 @@ cp .env.example .env        # then fill it in
 
 | Variable | What it is |
 |---|---|
-| `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` | Your LLM key. Set `LLM_PROVIDER` and `LLM_MODEL` to match: `.env.example` is set up for Gemini (`gemini-3.5-flash`); for Anthropic, e.g. `LLM_PROVIDER=anthropic` and `LLM_MODEL=claude-opus-4-8`. A blank `LLM_MODEL` means the provider's default model, and one that names the other provider's model is ignored, with a warning in the worker log |
+| `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` | Your LLM key. Set `LLM_PROVIDER` and `LLM_MODEL` to match: `.env.example` is set up for Gemini (`gemini-3.5-flash`); for Anthropic, e.g. `LLM_PROVIDER=anthropic` and `LLM_MODEL=claude-sonnet-5-5`. A blank `LLM_MODEL` means the provider's default model, and one that names the other provider's model is ignored, with a warning in the worker log |
 | `GITHUB_TOKEN` | Reads issues, pushes branches, opens PRs. Needs write access to contents, pull requests and issues, plus webhooks for `scripts/setup_webhook.sh` (step 3) |
 | `GITHUB_WEBHOOK_SECRET` | Any random string; GitHub signs every delivery with it |
 | `AGENT_REPO_ALLOWLIST` | The `owner/name` repos the agent may touch, comma-separated |

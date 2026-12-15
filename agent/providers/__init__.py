@@ -82,7 +82,7 @@ DEFAULT_PROVIDER = "anthropic"
 # the single source of truth for "what model do we use when nobody said" — not
 # in the adapters.
 DEFAULT_MODELS: dict[str, str] = {
-    "anthropic": "claude-opus-4-8",
+    "anthropic": "claude-opus-5-5",
     "gemini": "gemini-3.5-flash",
 }
 
@@ -97,7 +97,9 @@ DEFAULT_MODELS: dict[str, str] = {
 # attempted when it differs from the model that just failed — otherwise it
 # would just repeat the same call.
 FALLBACK_MODELS: dict[str, str] = {
-    "anthropic": "claude-opus-4-8",
+    # The previous generation's Sonnet: a different model with its own
+    # capacity, at a price that suits a retry.
+    "anthropic": "claude-sonnet-5",
     # An OLDER generation on purpose. The point of a fallback is spare capacity,
     # not quality: current-generation models are the contended ones, and
     # `gemini-3.5-flash` — the obvious choice, and a common Coder setting — was
