@@ -70,9 +70,11 @@ labelled. Before anything is queued, the gateway checks, in this order:
 4. **Event type.** Only `issues` events with action `opened`, `reopened` or
    `labeled` start a run. Everything else (pings, comments, other actions) gets
    `204` and is ignored.
-5. **Allowlist.** When `AGENT_REPO_ALLOWLIST` is set, the repository must be
-   in it; a webhook from any other repository gets `204` and starts nothing.
-   When it is empty, every repository whose signed webhook arrives is accepted.
+5. **Allowlist.** The allowed repositories are `AGENT_REPO_ALLOWLIST` plus the
+   ones added on the dashboard's Repositories page (compared ignoring case).
+   When that list is not empty, a webhook from any other repository gets `204`
+   and starts nothing. When both are empty, every repository whose signed
+   webhook arrives is accepted.
 
 If everything passes, the gateway mints a `run_id`, puts the job on the queue
 and returns `202` with that ID.
@@ -102,7 +104,10 @@ refused with `400`, unless the server sets `ALLOW_UNSANDBOXED_RUNS=true`
   issue's `running` rows that started more than the time limit plus five
   minutes earlier as `stale`. Until a trigger arrives after that point, the
   issue stays blocked and every trigger stands down as above.
-- **The allowlist, again.** The worker reads `AGENT_REPO_ALLOWLIST` itself and
+- **Dashboard settings.** The worker applies the settings saved on the
+  dashboard's Settings page (models, budget, review rounds, verification) for
+  this run; they take precedence over `.env` (`db/app_settings.py`).
+- **The allowlist, again.** The worker checks the same allowlist itself and
   refuses a repository outside it before touching it: status
   `repo_not_allowed`, and no comment on the issue. The gateway has already
   refused such a repository; this catches a task put on the queue some other
@@ -149,8 +154,9 @@ order.
      JavaScript, TypeScript, Go, Java, Rust, C, C++ and Ruby go through a
      declarative grammar registry (`agent/languages.py`), and a language whose
      grammar package is not installed is skipped.
-   - **Embed.** Each chunk is embedded by a sentence-transformer model running
-     locally on CPU: `all-MiniLM-L6-v2` unless `EMBED_MODEL` names another
+   - **Embed.** Each chunk is embedded by an embedding model running locally
+     on CPU with ONNX Runtime (`agent/onnx_embedder.py`, no PyTorch):
+     `all-MiniLM-L6-v2` unless `EMBED_MODEL` names another
      (see [retrieval.md](retrieval.md#embedding-model)). Embeddings are cached
      on disk by model and content hash, so a chunk already in the cache is not
      embedded again. Chunks longer than `EMBED_TOKEN_LIMIT` (256 tokens by
@@ -526,13 +532,15 @@ take.
 
 ## 6. What gets recorded
 
-Three tables in Postgres (`db/models.py`):
+Five tables in Postgres (`db/models.py`):
 
 | Table | One row per | Holds |
 |---|---|---|
 | `runs` | run | repo, issue, status, branch, PR URL, cost, tokens, timings, the provider and model each agent resolved to, the plan, the review of record (the first round's review, replaced by each later round that judged the change), and the test evidence (the Coder's Red/Green output, the verification verdict, the concern audit) |
 | `run_steps` | agent step | the plan, each tool call and its result, each review round |
 | `webhook_events` | GitHub delivery | the delivery ID that claims it, and what was done with it (`received`, then `skipped` or `enqueued`) |
+| `repositories` | repository added on the dashboard | its `owner/name`, default branch, and the ID of the webhook the dashboard installed |
+| `app_settings` | setting saved on the dashboard | the key and value; read by the worker at the start of each run |
 
 Steps are stored as each agent returns, not one by one: the plan when the
 Planner returns, each review when the Reviewer does, and the Coder's steps all
@@ -578,7 +586,7 @@ backend, which keeps results for a day (`result_expires` in
 | The same delivery arrives again | Its delivery ID is already claimed, so the copy starts nothing, unless the claim is still marked `received`; then the copy is processed, and can start a second run (Step 1) |
 | Database unreachable at the gateway | Webhook processed anyway rather than dropped |
 | Issue triggered again while a run for it is active | The new task stands down with the result `skipped_duplicate` and writes no `runs` row |
-| Repo not on the allowlist, when `AGENT_REPO_ALLOWLIST` is set | Webhook ignored with `204`; `POST /runs` refused with `403`; a task that reaches the worker anyway ends as `repo_not_allowed`, with no comment on the issue. An empty allowlist accepts every repository |
+| Repo not on the allowlist, when it is not empty | Webhook ignored with `204`; `POST /runs` refused with `403`; a task that reaches the worker anyway ends as `repo_not_allowed`, with no comment on the issue. An empty allowlist accepts every repository |
 | `POST /runs` turns the sandbox off while `USE_SANDBOX` is on | Refused with `400` and nothing queued, unless the server sets `ALLOW_UNSANDBOXED_RUNS=true` |
 | A run without the sandbox while the worker can reach a Docker daemon | Refused as `sandbox_required` before the clone, with one comment on the issue, unless `ALLOW_UNSANDBOXED_RUNS=true` |
 | The sandbox cannot start (no daemon, or the container fails) | `sandbox_error` before any test run or model call |
@@ -655,11 +663,10 @@ cases for $0.73 in total; the [README](../README.md#results) has the numbers.
   [What's next](../README.md#whats-next) in the README.
 - **Long chunks are only partly searchable.** The default embedder reads about
   256 tokens, so a longer function is found only by its beginning; such chunks
-  are flagged at index time. `EMBED_MODEL` selects another model, but the
-  long-context, code-trained candidate does not load yet: its custom code
-  needs a transformers version that `requirements.txt` does not pin. No
-  replacement has been measured; see [Embedding model](retrieval.md#embedding-model)
-  in retrieval.md.
+  are flagged at index time. `EMBED_MODEL` selects another model whose
+  Hugging Face repository has an ONNX export; no replacement has been
+  measured yet. See [Embedding model](retrieval.md#embedding-model) in
+  retrieval.md.
 - **The sandbox-off mode is for trusted code.** With `USE_SANDBOX=false` the
   repository's tests run in the worker as its user (section 5). Untrusted
   repositories need `USE_SANDBOX=true` and a sandbox image that carries their

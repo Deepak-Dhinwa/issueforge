@@ -40,8 +40,8 @@ embedding model on ONNX Runtime:
 About 550 MB at the peak of a run, so it fits in a 1 GB VM's ~850 MB of free
 memory without touching swap. The 2 GB swap file is a safety net (a large
 repository, or a bigger EMBED_MODEL), not something a normal run needs.
-The worker image is ~440 MB (3.4 GB with PyTorch), so the first build on the
-VM takes a few minutes.
+The worker image is a ~440 MB download and 1.7 GB on disk (3.4 GB with
+PyTorch), so the first build on the VM takes a few minutes.
 
 ## 1. Pick the VM
 
