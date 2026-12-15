@@ -15,6 +15,11 @@
 #   and Windows often reserves 5432/6379 (Hyper-V excluded port ranges).
 # - The api mounts ./app read-only, so dashboard templates and CSS update on
 #   refresh (Python changes still need: docker compose restart api).
+# - The worker mounts the agent code read-only, so it always runs what is in
+#   this checkout: after a change, `docker compose restart worker` is enough.
+#   (Without this the worker ran the code baked into its image until a
+#   rebuild, and a price-table fix silently did not apply.) Dependency
+#   changes still need --build.
 services:
   api:
     volumes:
@@ -26,6 +31,10 @@ services:
   worker:
     volumes: !override
       - workspaces:/var/agent/workspaces
+      - ./agent:/app/agent:ro
+      - ./workers:/app/workers:ro
+      - ./db:/app/db:ro
+      - ./app:/app/app:ro
 
 volumes:
   workspaces:
