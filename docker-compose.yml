@@ -106,9 +106,6 @@ x-agent-env: &agent-env
   RETRIEVAL_MAX_DISTANCE: ${RETRIEVAL_MAX_DISTANCE:-}
   EMBED_MODEL: ${EMBED_MODEL:-all-MiniLM-L6-v2}
   EMBED_TOKEN_LIMIT: ${EMBED_TOKEN_LIMIT:-256}
-  # true runs the model's own code from Hugging Face inside the worker; see
-  # .env.example before turning it on.
-  EMBED_TRUST_REMOTE_CODE: ${EMBED_TRUST_REMOTE_CODE:-false}
   EMBED_MODEL_REVISION: ${EMBED_MODEL_REVISION:-}
   # A path inside the worker container that its user (appuser) can write. The
   # default is the directory docker/worker.Dockerfile makes for it: the code

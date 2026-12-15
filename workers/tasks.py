@@ -645,7 +645,7 @@ def run_issue(
     max_review_rounds = (int(overrides["MAX_REVIEW_ROUNDS"]) if "MAX_REVIEW_ROUNDS" in overrides
                          else MAX_REVIEW_ROUNDS)
 
-    # Lazy imports — heavy deps (LLM SDKs, sentence-transformers, chromadb)
+    # Lazy imports — heavy deps (LLM SDKs, ONNX Runtime, chromadb)
     # should only load inside the worker, not when the Celery app starts.
     from agent.github import (
         GitHubClient,

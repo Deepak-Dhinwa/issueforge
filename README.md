@@ -399,7 +399,7 @@ curl -H "$H" localhost:8000/runs/<run_id>/steps    # every plan, tool call and r
 | `ALLOW_UNSANDBOXED_RUNS` | `false` | Lets repository tests run in the worker in the two cases that are otherwise refused: a run without the sandbox while the worker can reach a Docker daemon, and `"use_sandbox": false` on `POST /runs` while `USE_SANDBOX=true`. Leave it off |
 | `VERIFY_TESTS` | `true` | Run the test suite before planning and after coding, report the verdict in the PR, and check that testable review concerns gained tests |
 | `REPO_MAP_TOKENS` | `1500` | Size of the structural repo map given to the Planner and Coder |
-| `EMBED_MODEL` | `all-MiniLM-L6-v2` | Embedding model for semantic search; set `EMBED_TOKEN_LIMIT` to its window. A model that ships its own modelling code is refused unless `EMBED_TRUST_REMOTE_CODE=true`, which runs that code in the worker. See [docs/retrieval.md](docs/retrieval.md#embedding-model) |
+| `EMBED_MODEL` | `all-MiniLM-L6-v2` | Embedding model for semantic search, run with ONNX Runtime (no PyTorch); its Hugging Face repository needs an ONNX export. Set `EMBED_TOKEN_LIMIT` to its window. See [docs/retrieval.md](docs/retrieval.md#embedding-model) |
 
 Settings are read once at startup. After editing `.env`, run
 `docker compose up -d --force-recreate api worker`. Compose hands the

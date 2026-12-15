@@ -775,17 +775,14 @@ class TestRetrievalArms:
         assert r.config["retrieval_requested"] is False
         assert r.config["chunks_indexed"] is None
         assert (r.config["embed_model"], r.config["embed_revision"],
-                r.config["embed_trust_remote_code"],
-                r.config["embedder_id"]) == (None, None, None, None)
+                r.config["embedder_id"]) == (None, None, None)
 
     def test_retrieval_arm_reports_the_index_it_built(self, offbyone, private_index,
                                                       monkeypatch):
-        # Dummy settings: the revision pin and the remote-code flag are part
-        # of the embedder's identity (retrieval._embedder_id), so an E5 row
-        # must say which were on.
+        # Dummy settings: the revision pin is part of the embedder's identity
+        # (retrieval._embedder_id), so an E5 row must say which was used.
         monkeypatch.setattr(retrieval_mod, "EMBED_MODEL_NAME", "dummy/embedder")
         monkeypatch.setattr(retrieval_mod, "EMBED_MODEL_REVISION", "0123abcd")
-        monkeypatch.setattr(retrieval_mod, "EMBED_TRUST_REMOTE_CODE", True)
         coder = ScriptedProvider([done()])
         r = run_case(offbyone, provider=coder, use_planner=False, use_reviewer=False)
 
@@ -796,10 +793,9 @@ class TestRetrievalArms:
         assert r.config["chunks_indexed"] > 0
         assert r.config["embed_model"] == "dummy/embedder"
         assert r.config["embed_revision"] == "0123abcd"
-        assert r.config["embed_trust_remote_code"] is True
         # The identity the indexer keys its vectors by, from its own function.
         assert r.config["embedder_id"] == retrieval_mod._embedder_id()
-        assert r.config["embedder_id"] == "dummy/embedder@0123abcd+trust_remote_code"
+        assert r.config["embedder_id"] == "dummy/embedder@0123abcd"
         assert private_index.count() == 0, "the case's chunks were not dropped"
 
     def test_empty_index_is_not_reported_as_retrieval(self, offbyone, private_index,

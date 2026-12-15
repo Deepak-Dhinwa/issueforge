@@ -530,12 +530,16 @@ def test_worker_image_refuses_an_architecture_it_has_no_docker_cli_for(tmp_path)
 def test_worker_image_predownloads_the_embedder_where_appuser_reads_it():
     instructions = dockerfile_instructions(WORKER_DOCKERFILE)
     i = next(i for i, (kw, args) in enumerate(instructions)
-             if kw == "RUN" and "SentenceTransformer(" in args)
+             if kw == "RUN" and "hf_hub_download(" in args)
 
-    # The model it downloads is the one agent/retrieval.py loads by default.
-    downloaded = re.search(r"SentenceTransformer\('([^']+)'\)", instructions[i][1]).group(1)
+    # The model it downloads is the one agent/retrieval.py loads by default,
+    # and the files include the ONNX export agent/onnx_embedder.py runs.
+    downloaded = re.search(r"hf_hub_download\('([^']+)'", instructions[i][1]).group(1)
     (default,) = {r.default for r in reads_by_name()["EMBED_MODEL"]}
-    assert downloaded.split("/")[-1] == default.split("/")[-1]
+    from agent.onnx_embedder import ONNX_FILE, repo_id
+    assert downloaded == repo_id(default)
+    for needed in (ONNX_FILE, "tokenizer.json", "modules.json", "sentence_bert_config.json"):
+        assert f"'{needed}'" in instructions[i][1], needed
 
     # The cache location is pinned before the download. Left to $HOME it would
     # be /root/.cache during the build and /home/appuser/.cache at run time.

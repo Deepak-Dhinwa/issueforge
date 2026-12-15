@@ -24,7 +24,7 @@ What already existed before this module:
 
 | Component | File | Role | Status |
 |---|---|---|---|
-| Codebase understanding | `agent/retrieval.py` | Parses the repo's ASTs (tree-sitter), embeds chunks (sentence-transformers), stores them in ChromaDB, and assembles token-budgeted context for a query. | Done |
+| Codebase understanding | `agent/retrieval.py` | Parses the repo's ASTs (tree-sitter), embeds chunks (ONNX Runtime, no PyTorch), stores them in ChromaDB, and assembles token-budgeted context for a query. | Done |
 | ReAct loop ("the brain") | `agent/loop.py` | Drives an LLM through Reason → Act → Observe, with a `Budget` controller and workspace-confined tools (`read_file`, `edit_file`, `run_tests`, …). | Done |
 | Provider abstraction | `agent/providers/` | Lets the loop run on Anthropic **or** Gemini via `LLM_PROVIDER` (with a matching `LLM_MODEL`), behind an `LLMProvider` interface. | Done |
 

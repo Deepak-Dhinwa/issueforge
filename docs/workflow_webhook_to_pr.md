@@ -195,7 +195,7 @@ sequenceDiagram
 6. `build_repo_map(workspace, mention_text, token_budget)` (`agent/repomap.py`, step 4)
    - Builds the **REPO MAP**: files ranked by structure (definitions and references extracted with `ast`, then personalized PageRank boosted toward files and symbols the issue mentions), rendered within `REPO_MAP_TOKENS` (default 1500). Python files only. Given to both the Planner and the Coder.
 7. `retrieval.index_repo(str(workspace))` (`agent/retrieval.py`, step 4)
-   - Parses code files using Tree-Sitter (Python always, plus eight more languages when their grammar packages are installed: JavaScript, TypeScript including TSX, Go, Java, Rust, C, C++ and Ruby), builds semantic code chunks, generates vector embeddings (SentenceTransformers, `EMBED_MODEL`), and indexes them into ChromaDB (`EphemeralClient`).
+   - Parses code files using Tree-Sitter (Python always, plus eight more languages when their grammar packages are installed: JavaScript, TypeScript including TSX, Go, Java, Rust, C, C++ and Ruby), builds semantic code chunks, generates vector embeddings (ONNX Runtime, `EMBED_MODEL`), and indexes them into ChromaDB (`EphemeralClient`).
    - **Non-fatal:** each of these three context builders only logs a warning when it fails. Without a semantic index the agents still have the locations, the map and `search_code`. The reasoning behind this order of trust is in [retrieval.md](retrieval.md).
 
 ---

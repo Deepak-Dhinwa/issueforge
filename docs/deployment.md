@@ -177,7 +177,8 @@ Only `D2s_v3` at **$76.65/month** remained selectable. After both changes,
 ### 3.6 The 9.7 GB worker image — twice
 
 **First time (x86):** the image carried **2.7 GB of NVIDIA CUDA packages**.
-`requirements.txt` pins `sentence-transformers`, which pulls the default GPU
+(IssueForge no longer installs PyTorch at all: the embedder runs on ONNX
+Runtime. The history is kept.) `requirements.txt` pinned `sentence-transformers`, which pulled the default GPU
 build of torch. Nothing here uses a GPU: the only local model is the MiniLM
 embedder, on CPU, and every LLM call is a remote API request.
 

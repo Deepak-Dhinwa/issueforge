@@ -28,7 +28,13 @@ tree-sitter-rust==0.24.2
 tree-sitter-c==0.24.2
 tree-sitter-cpp==0.23.4
 tree-sitter-ruby==0.23.1
-sentence-transformers==5.6.0   # local embeddings — no API cost, no network
+# Local embeddings on ONNX Runtime (agent/onnx_embedder.py), no PyTorch: the
+# same MiniLM vectors in a fraction of the memory. chromadb needs the first
+# three anyway; they are pinned here because the embedder imports them.
+onnxruntime==1.32.0
+tokenizers==0.23.3
+huggingface_hub==2.7.0
+numpy==2.5.5
 chromadb==1.5.9
 
 # --- ReAct loop + LLM providers ---

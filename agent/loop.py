@@ -498,7 +498,7 @@ def default_tools(workspace: Path, sandbox=None,
 
     # retrieve_context — semantic search over the indexed codebase.
     # Takes `query` (required) and `k` (optional, default 8 = max chunks).
-    # Embeds the query with the local sentence-transformers model (no API
+    # Embeds the query with the local ONNX embedding model (no API
     # call, no network) and searches the ChromaDB vector store; returns a
     # token-budgeted context string (see agent/retrieval.py).
     def retrieve_context(args: dict) -> str:
@@ -1012,7 +1012,7 @@ class ReActAgent:
         self.tools = tools or default_tools(self.workspace, sandbox=sandbox,
                                             retrieval=retrieval)
         self._specs = [spec for spec, _ in self.tools.values()]
-        # auto_index: parse + embed the workspace (local sentence-transformers
+        # auto_index: parse + embed the workspace (local ONNX embedding model
         # model) into ChromaDB before the run, so retrieve_context has data.
         self._auto_index = auto_index
         # Multi-agent: when set by run_with_plan(), the Coder logs a warning

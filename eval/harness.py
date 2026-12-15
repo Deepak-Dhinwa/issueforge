@@ -272,8 +272,8 @@ def _build_index(case: EvalCase, ws: Path) -> tuple[int, dict]:
     0 chunks either way.
 
     The settings are what agent.retrieval identifies an embedder by (its cache
-    key, _embedder_id): the model name, the revision pin and the remote-code
-    flag, since the last two can change the vectors for the same name. The
+    key, _embedder_id): the model name and the revision pin, since a revision
+    can change the vectors for the same name. The
     identity string itself is recorded too, read from the same function the
     indexer keys its vectors by.
     """
@@ -285,7 +285,6 @@ def _build_index(case: EvalCase, ws: Path) -> tuple[int, dict]:
     embedder = {
         "embed_model": retrieval.EMBED_MODEL_NAME,
         "embed_revision": retrieval.EMBED_MODEL_REVISION,
-        "embed_trust_remote_code": retrieval.EMBED_TRUST_REMOTE_CODE,
         "embedder_id": retrieval._embedder_id(),
     }
     try:
@@ -581,7 +580,6 @@ def run_case(
         # was not requested or agent.retrieval could not be imported.
         "embed_model": embedder.get("embed_model"),
         "embed_revision": embedder.get("embed_revision"),
-        "embed_trust_remote_code": embedder.get("embed_trust_remote_code"),
         "embedder_id": embedder.get("embedder_id"),   # retrieval._embedder_id()
     }
     return CaseResult(

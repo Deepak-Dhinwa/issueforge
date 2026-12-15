@@ -4,7 +4,7 @@
 # Responsibilities:
 #   • Execute run_issue tasks dequeued from Redis
 #   • Clone repositories, run the ReAct loop, call the LLM provider
-#   • Index codebases with tree-sitter + sentence-transformers + ChromaDB
+#   • Index codebases with tree-sitter + an ONNX embedding model + ChromaDB
 #   • Manage the ephemeral sandbox containers (through the host's Docker socket,
 #     mounted in; not docker-in-docker)
 #   • Commit changes, push branches, and open pull requests via GitHub API
@@ -72,35 +72,19 @@ WORKDIR /app
 
 # ── Python dependencies ───────────────────────────────────────────────────────
 # Copy requirements first for Docker layer caching.
-# The ML deps (sentence-transformers, chromadb, tree-sitter) are large and
-# slow to install — caching this layer saves minutes on every rebuild.
+# The ML deps (ONNX Runtime, chromadb, tree-sitter) are large and slow to
+# install; caching this layer saves minutes on every rebuild.
+#
+# No PyTorch. The only model that runs locally is the MiniLM embedder, and it
+# runs on ONNX Runtime (agent/onnx_embedder.py), which chromadb installs
+# anyway. PyTorch (via sentence-transformers) used to be ~2 GB of this image
+# and most of the worker's memory during a run.
 COPY requirements.txt .
-
-# Install torch from PyTorch's CPU-only index FIRST, so the later
-# `-r requirements.txt` (which pulls sentence-transformers) finds torch already
-# satisfied and does not resolve the default GPU build from PyPI.
-#
-# Why this matters: the default torch wheel drags in the full CUDA stack —
-# ~2.7 GB of nvidia-* packages — which is dead weight here. Nothing in this
-# project uses a GPU: the only model that runs locally is the MiniLM embedder
-# (agent/retrieval.py), on CPU, and the LLMs are all remote API calls.
-#
-# Applies to EVERY architecture, x86 and arm64 alike. PyPI publishes CUDA
-# builds of torch for aarch64 as well (for Grace/GH200-class ARM servers), so
-# an ARM host is not automatically CPU-only — measured on this project's arm64
-# image: torch 2.13.0+cu130 with 2.9 GB of nvidia-* and 652 MB of triton, for a
-# 9.75 GB image. The CPU index carries a 148 MB aarch64 wheel.
-#
-# Left unpinned the worker image is 9.7 GB; with this it is ~3 GB.
-RUN pip install --no-cache-dir \
-        --index-url https://download.pytorch.org/whl/cpu \
-        torch
-
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Pre-download the default embedding model (EMBED_MODEL's default in
-# agent/retrieval.py) so the worker does not download it on its first run.
-# This adds ~90 MB to the image.
+# agent/retrieval.py), the ONNX export and the files that describe it, so the
+# worker does not download it on its first run. This adds ~90 MB to the image.
 #
 # HF_HOME pins where the Hugging Face cache lives. Without it the cache would
 # follow $HOME: this step runs as root and would fill /root/.cache, while the
@@ -112,8 +96,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 ENV HF_HOME=/opt/hf-cache
 RUN mkdir -p "$HF_HOME" \
     && (python -c "\
-from sentence_transformers import SentenceTransformer; \
-SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2')" \
+from huggingface_hub import hf_hub_download; \
+[hf_hub_download('sentence-transformers/all-MiniLM-L6-v2', f) for f in ( \
+    'onnx/model.onnx', 'tokenizer.json', 'tokenizer_config.json', 'modules.json', \
+    'sentence_bert_config.json', '1_Pooling/config.json')]" \
         || echo "WARNING: could not pre-download model (will download at runtime)") \
     && chown -R appuser:appgroup "$HF_HOME"
 

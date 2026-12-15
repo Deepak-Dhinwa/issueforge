@@ -20,27 +20,28 @@ internet ──443──▶ caddy (HTTPS, Let's Encrypt) ──▶ api:8000 ─�
 | API | 1 process, trusts Caddy's `X-Forwarded-For` | half the memory; login lockout and rate limit count each visitor, not the proxy |
 | Worker | one issue at a time | fits in 1 GB |
 | Postgres, Redis | small memory settings | fits in 1 GB |
-| Swap | 2 GB file | room for the embedding model when a run indexes a repository |
+| Swap | 2 GB file | a safety net; a normal run does not need it |
 
 Files: `deploy/azure/docker-compose.azure.yml`, `deploy/azure/Caddyfile`,
 `deploy/azure/setup.sh`.
 
 ## Memory: what to expect on 1 GB
 
-Measured on a real run (issue in, pull request out, December 2026):
+Measured on real runs (issue in, pull request out, December 2026), with the
+embedding model on ONNX Runtime:
 
 | Container | Peak |
 |---|---|
-| worker (during a run) | ~700 MB, most of it the embedding model used to index the repository |
-| api | ~90 MB with one process (~175 MB with two) |
+| worker (one run, indexing the repository) | ~340 MB (it was ~740 MB with PyTorch) |
+| api | ~90 MB with one process |
 | postgres | ~95 MB |
 | redis, caddy | under 30 MB together |
 
-That is about 900 MB at the peak of a run, on a VM with about 850 MB free
-after Ubuntu itself. So a 1 GB VM works, but each run spills into the swap
-file for a minute while it indexes, which makes runs slower. Between runs
-the whole stack sits around 350 MB. Replacing the PyTorch embedding model with
-an ONNX one (planned) would remove most of the worker's peak.
+About 550 MB at the peak of a run, so it fits in a 1 GB VM's ~850 MB of free
+memory without touching swap. The 2 GB swap file is a safety net (a large
+repository, or a bigger EMBED_MODEL), not something a normal run needs.
+The worker image is ~440 MB (3.4 GB with PyTorch), so the first build on the
+VM takes a few minutes.
 
 ## 1. Pick the VM
 
@@ -88,7 +89,7 @@ bash deploy/azure/setup.sh
 
 The script asks for the domain, your Anthropic key and your GitHub token
 (input is hidden), generates the other secrets, and starts everything. The
-first build takes 10–20 minutes on a small VM. When it prints
+first build takes a few minutes on a small VM. When it prints
 `Done: https://<domain>/dashboard`, open that and sign in with
 `DASHBOARD_PASSWORD` (`grep DASHBOARD_PASSWORD .env` on the VM).
 
@@ -128,8 +129,8 @@ free -h                    # memory and swap
   or 443 is not open in the VM's network security group, or the DNS label is
   not set. Both must be right before Caddy can get a certificate.
 - **A run ends with the worker restarting**: it ran out of memory. Check
-  `free -h` that the swap is on, keep the worker at one issue at a time, or move
-  to a 2 GB size if you have credit.
+  `free -h` that the swap is on and keep the worker at one issue at a time. A
+  larger EMBED_MODEL needs more memory than the default.
 - **Webhook deliveries fail**: on GitHub, the repository's **Settings →
   Webhooks → Recent deliveries** shows the reason. 401 means the secret in
   `.env` changed after the hook was made: press **Reconnect webhook**.

@@ -30,7 +30,6 @@ from pathlib import Path
 
 import tree_sitter_python
 from tree_sitter import Language, Parser
-from sentence_transformers import SentenceTransformer
 import chromadb
 
 log = logging.getLogger("agent.retrieval")
@@ -63,10 +62,10 @@ PY_PARSER   = Parser(PY_LANGUAGE)
 # The embedder is configurable through EMBED_MODEL; which model to use and how
 # to switch are covered in docs/retrieval.md#embedding-model. MiniLM is a
 # general *text* model; code-trained embedders score higher on published
-# code-retrieval benchmarks such as CoIR. Some models (jina-embeddings-v2-base-
-# code among them) ship their own modelling code and load as designed only with
-# EMBED_TRUST_REMOTE_CODE=true; without it get_embedder refuses them (see
-# _refusal and the settings below). The cache key includes
+# code-retrieval benchmarks such as CoIR. The model runs on ONNX Runtime
+# (agent/onnx_embedder.py), so any model whose Hugging Face repository
+# publishes an ONNX export (onnx/model.onnx) works, and nothing from the model
+# repository is ever executed. The cache key includes
 # the model name (see chunk_hash), so switching models can never serve stale
 # vectors — but robustness research (CLARC, ICLR 2026) found that every code
 # embedder it tested, code-trained ones included, degrades sharply when
@@ -81,18 +80,9 @@ EMBED_MODEL_NAME = os.getenv('EMBED_MODEL', 'all-MiniLM-L6-v2')
 # Used to flag oversized chunks at index time so the failure stops being silent.
 EMBED_TOKEN_LIMIT = int(os.getenv('EMBED_TOKEN_LIMIT', '256'))
 
-# EMBED_TRUST_REMOTE_CODE (default off) passes trust_remote_code=True to
-# SentenceTransformer, which then downloads the model's Python modelling code
-# from the Hugging Face Hub and executes it in this process — the worker, with
-# every credential it holds within reach. Turn it on only for a model whose code
-# you have reviewed, and pin EMBED_MODEL_REVISION to a commit sha so that code
-# cannot change under you. The pin covers the model's own repository only: when
-# the model's config takes its code from another repository (jina-embeddings-
-# v2-base-code's comes from jinaai/jina-bert-v2-qk-post-norm), transformers
-# fetches it from that repository's default branch, unpinned
-# (docs/retrieval.md#how-to-switch). Both settings reach SentenceTransformer
-# only when set, so the default load is a plain SentenceTransformer(name).
-EMBED_TRUST_REMOTE_CODE = os.getenv('EMBED_TRUST_REMOTE_CODE', 'false').strip().lower() in ('1', 'true', 'yes', 'on')
+# EMBED_MODEL_REVISION pins the model repository to a commit (or tag), so the
+# weights cannot change under you between runs; it is part of the embedder's
+# identity (_embedder_id) and so of the embedding-cache key.
 EMBED_MODEL_REVISION = os.getenv('EMBED_MODEL_REVISION', '').strip() or None
 
 # Optional relevance floor (docs/retrieval.md): with no floor, retrieve()
@@ -111,72 +101,27 @@ def _max_distance_from_env() -> float | None:
         log.warning("ignoring invalid RETRIEVAL_MAX_DISTANCE=%r", raw)
         return None
 
-def _embedder_kwargs() -> dict:
-    """Extra SentenceTransformer arguments: only the settings that are set."""
-    kwargs = {}
-    if EMBED_TRUST_REMOTE_CODE:
-        kwargs['trust_remote_code'] = True
-    if EMBED_MODEL_REVISION:
-        kwargs['revision'] = EMBED_MODEL_REVISION
-    return kwargs
-
-
-def _refusal(model) -> str | None:
-    """Why the loaded `model` must not be used, or None when it may.
-
-    A model that ships its own modelling code names it in its config's
-    auto_map. When the config's model_type is one transformers knows too —
-    jina-embeddings-v2-base-code says 'bert' — loading without
-    trust_remote_code does not fail: transformers builds its own class for
-    that type and randomly initialises the weights the checkpoint lacks (for
-    Jina, the feed-forward layers and the position embeddings). The vectors
-    are meaningless, yet they would be cached and reported under the model's
-    name. Refusing makes indexing fail loudly instead; a run then carries on
-    without the semantic layer."""
-    config = getattr(getattr(model, 'transformers_model', None), 'config', None)
-    if EMBED_TRUST_REMOTE_CODE or not getattr(config, 'auto_map', None):
-        return None
-    return (
-        f"embedding model {EMBED_MODEL_NAME!r} ships its own modelling code "
-        f"(auto_map in its config) but EMBED_TRUST_REMOTE_CODE is off, so "
-        f"transformers built its own architecture for the model type instead, "
-        f"with any weights the checkpoint lacks randomly initialised; review "
-        f"that code and set EMBED_TRUST_REMOTE_CODE=true, or choose another model"
-    )
-
-
 _EMB_MODEL = None
-_EMB_REFUSAL = None   # set once _refusal() rejects the loaded model
+_EMB_ERROR = None    # set once the model failed to load
 def get_embedder():
-    """Load the embedding model on first call, reuse afterwards.
+    """Load the embedding model (agent/onnx_embedder.py) on first call, reuse
+    afterwards.
 
-    A refusal is final for the process: the settings are read at import, so
+    A failure is final for the process: the settings are read at import, so
     another load would only end the same way, and index_repo embeds file by
-    file, so each file would otherwise load the whole model again."""
-    global _EMB_MODEL, _EMB_REFUSAL
-    if _EMB_REFUSAL:
-        raise RuntimeError(_EMB_REFUSAL)
+    file, so each file would otherwise try to load the whole model again."""
+    global _EMB_MODEL, _EMB_ERROR
+    if _EMB_ERROR:
+        raise RuntimeError(_EMB_ERROR)
     if _EMB_MODEL is None:
-        log.info("Loading embedding model %s (first run downloads ~80MB)...", EMBED_MODEL_NAME)
-        kwargs = _embedder_kwargs()
-        if kwargs.get('trust_remote_code'):
-            log.warning(
-                "EMBED_TRUST_REMOTE_CODE is on: loading %s executes modelling "
-                "code from the Hugging Face Hub in this process (%s)",
-                EMBED_MODEL_NAME,
-                f"model revision {EMBED_MODEL_REVISION}" if EMBED_MODEL_REVISION
-                else "unpinned: set EMBED_MODEL_REVISION",
-            )
+        log.info("Loading embedding model %s (ONNX; the first run downloads ~90MB)...",
+                 EMBED_MODEL_NAME)
         try:
-            model = SentenceTransformer(EMBED_MODEL_NAME, **kwargs)
+            from agent.onnx_embedder import OnnxEmbedder
+            _EMB_MODEL = OnnxEmbedder(EMBED_MODEL_NAME, revision=EMBED_MODEL_REVISION)
         except Exception as e:  # download/network/model-load failure
-            raise RuntimeError(
-                f"failed to load embedding model {EMBED_MODEL_NAME!r}: {e}"
-            ) from e
-        _EMB_REFUSAL = _refusal(model)
-        if _EMB_REFUSAL:
-            raise RuntimeError(_EMB_REFUSAL)
-        _EMB_MODEL = model
+            _EMB_ERROR = f"failed to load embedding model {EMBED_MODEL_NAME!r}: {e}"
+            raise RuntimeError(_EMB_ERROR) from e
     return _EMB_MODEL
 
 # ChromaDB — IN-MEMORY only, opened lazily on first use.
@@ -541,16 +486,13 @@ def _parse_python_file(path: str) -> list[dict]:
 
 def _embedder_id() -> str:
     """What produces the vectors, for the cache key: the model name, plus the
-    revision pin and the remote-code flag when they are set. Both can change
-    the vectors for the same name — a revision can carry other weights, and
-    without trust_remote_code transformers may build the library's own
-    architecture for the model type instead of the model's code. With neither
-    set this is the bare name, so existing cache entries keep their keys."""
+    revision pin when it is set (a revision can carry other weights). The
+    backend is not part of it: ONNX Runtime reproduces the PyTorch model's
+    vectors to within float rounding (tests/test_onnx_embedder.py), so cache
+    entries written before the switch stay valid."""
     ident = EMBED_MODEL_NAME
     if EMBED_MODEL_REVISION:
         ident += f"@{EMBED_MODEL_REVISION}"
-    if EMBED_TRUST_REMOTE_CODE:
-        ident += "+trust_remote_code"
     return ident
 
 

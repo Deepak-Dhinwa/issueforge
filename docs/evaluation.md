@@ -198,7 +198,7 @@ Per case (`CaseResult`; also the keys of each `--json` line):
 | `provider`, `model` | The value every stage shares, or `mixed` |
 | `models` | `{role: {"provider", "model"}}` for each stage switched on, as `resolve_role` resolves it (an injected provider serves every stage), with an `error` key for a role that cannot be resolved |
 | `model_switches` | Each switch to a fallback model during the case: `{"agent", "from", "to", "reason"}` |
-| `config` | What ran: `planner`, `reviewer`, `retrieval` (a non-empty index and an embedding model that loads), `retrieval_requested`, `chunks_indexed` (null when retrieval was not requested, 0 also when the model cannot load) and the embedder: `embed_model`, `embed_revision`, `embed_trust_remote_code` and `embedder_id` (`agent.retrieval._embedder_id()`, the identity the index keys its vectors by) |
+| `config` | What ran: `planner`, `reviewer`, `retrieval` (a non-empty index and an embedding model that loads), `retrieval_requested`, `chunks_indexed` (null when retrieval was not requested, 0 also when the model cannot load) and the embedder: `embed_model`, `embed_revision` and `embedder_id` (`agent.retrieval._embedder_id()`, the identity the index keys its vectors by) |
 
 The printed row for a case ends with `review=<verdict>` when a review ran,
 and `review=unavailable` for one that judged nothing. The summary
@@ -281,7 +281,7 @@ python -m eval.harness --no-planner   --json no-planner.jsonl     # E1
 python -m eval.harness --no-reviewer  --json no-reviewer.jsonl    # E2
 python -m eval.harness --no-retrieval --json no-retrieval.jsonl   # E4, E5
 EMBED_MODEL=jinaai/jina-embeddings-v2-base-code EMBED_TOKEN_LIMIT=8192 \
-  EMBED_TRUST_REMOTE_CODE=true EMBED_MODEL_REVISION=<commit sha> \
+  EMBED_MODEL_REVISION=<commit sha> \
   python -m eval.harness --json jina.jsonl                        # E5
 CODER_PROVIDER=<provider> CODER_MODEL=<model> \
   python -m eval.harness --json coder-<model>.jsonl               # E6
@@ -291,13 +291,10 @@ E3 reads the twins from `full.jsonl`. Before running any of them:
 
 1. **Repeat each arm** and compare per case: live model runs vary, and with
    fifteen cases one case moves a rate by almost seven points.
-2. **For E5, make the model loadable first.** `get_embedder()` refuses a
-   model that ships its own modelling code unless `EMBED_TRUST_REMOTE_CODE` is
-   true, which runs that code in the harness's process; review it, and pin
-   `EMBED_MODEL_REVISION`. The Jina model's code also imports a helper that
-   transformers removed in 5.0, and `requirements.txt` does not pin
-   transformers below 5 ([retrieval.md](retrieval.md#embedding-model) has the
-   steps). Run E4's full arm with `EMBED_MODEL=all-MiniLM-L6-v2
+2. **For E5, check the model loads first.** The worker runs embedders with
+   ONNX Runtime, so the model's repository needs an ONNX export
+   (`onnx/model.onnx`); pin `EMBED_MODEL_REVISION`
+   ([retrieval.md](retrieval.md#how-to-switch) has the steps). Run E4's full arm with `EMBED_MODEL=all-MiniLM-L6-v2
    EMBED_TOKEN_LIMIT=256` set in the shell, so a value in `.env` cannot change
    it, and check every row's `config`: `retrieval` true, `chunks_indexed` above
    0 and the `embedder_id` you meant.

@@ -18,7 +18,7 @@ exit /b %RC%
 #   IssueForge.cmd logs       follow the worker and API logs (Ctrl+C to leave)
 #   IssueForge.cmd test       run the full test suite in Docker
 #
-# Needs Docker Desktop. The first start builds the images (about 10 minutes,
+# Needs Docker Desktop. The first start builds the images (a few minutes,
 # mostly downloading); later starts take seconds.
 # ---------------------------------------------------------------------------
 $ErrorActionPreference = 'Stop'
@@ -130,7 +130,7 @@ switch ($Command) {
         Ensure-EnvFile
         $images = & docker images --format '{{.Repository}}' 2>$null
         if (-not ($images -contains 'issueforge-worker') -or -not ($images -contains 'issueforge-api')) {
-            Step 'First start: building the images (about 10 minutes, mostly downloads)'
+            Step 'First start: building the images (a few minutes, mostly downloads)'
             Invoke-Compose build
         }
         Step 'Starting database, queue, API and worker'

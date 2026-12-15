@@ -6,7 +6,7 @@
 #   • Enqueue run_issue tasks onto the Redis/Celery broker
 #   • Serve the read API for run status and step traces (backed by PostgreSQL)
 #
-# This image does NOT contain heavy ML deps (sentence-transformers, chromadb).
+# This image does NOT contain heavy ML deps (ONNX Runtime, chromadb).
 # It only needs FastAPI, its transport layer, the DB client, and the Celery
 # client (to enqueue tasks — it never executes them).
 #
@@ -39,7 +39,7 @@ WORKDIR /app
 
 # ── Python dependencies ───────────────────────────────────────────────────────
 # Copy ONLY requirements first so Docker can cache this layer separately.
-# The heavy ML deps (sentence-transformers, chromadb, tree-sitter) are NOT
+# The heavy ML deps (ONNX Runtime, chromadb, tree-sitter) are NOT
 # needed here — they live in the worker image only.
 COPY requirements.txt .
 

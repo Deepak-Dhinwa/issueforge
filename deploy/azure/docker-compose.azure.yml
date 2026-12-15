@@ -12,8 +12,8 @@
 #   It runs one process: that halves its memory, and the in-memory limits are
 #   then exact instead of per process.
 # - The worker runs one issue at a time; Postgres and Redis get small memory
-#   settings. Together that fits in 1 GB, with the swap file setup.sh makes
-#   for the moments the embedding model is loaded.
+#   settings. A run peaks around 550 MB in all (docs/deploy-azure.md), so it
+#   fits in 1 GB; the swap file setup.sh makes is a safety net.
 services:
   caddy:
     image: caddy:2-alpine

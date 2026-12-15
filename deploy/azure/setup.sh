@@ -11,7 +11,7 @@
 # What it does, once each:
 #   1. installs Docker (from Docker's own apt repository) and adds you to the
 #      docker group
-#   2. adds a 2 GB swap file, so a 1 GB VM survives loading the embedding model
+#   2. adds a 2 GB swap file, a safety net for a 1 GB VM
 #   3. makes /var/agent/workspaces for the worker's clones
 #   4. creates .env with fresh secrets and asks you for the keys and DOMAIN
 # then builds the images and starts everything behind HTTPS.
@@ -81,7 +81,7 @@ grep -q '^DOMAIN=.\+' .env || { echo "Set DOMAIN=... in .env, then run this agai
 
 # Update and start
 if [ -d .git ]; then say "Pulling the latest code"; git pull --ff-only || true; fi
-say "Building images (the first time takes 10-20 minutes on a small VM)"
+say "Building images (a few minutes the first time)"
 "${COMPOSE[@]}" build
 say "Starting IssueForge"
 "${COMPOSE[@]}" up -d --remove-orphans
