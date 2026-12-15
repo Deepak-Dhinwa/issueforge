@@ -23,6 +23,7 @@ agent, and opens a pull request that explains itself.
   <a href="#how-it-works"><b>How it works</b></a> ·
   <a href="#features"><b>Features</b></a> ·
   <a href="#quick-start"><b>Quick start</b></a> ·
+  <a href="#running-it-for-a-demo"><b>Demo day</b></a> ·
   <a href="#the-sandbox"><b>Sandbox</b></a> ·
   <a href="docs/how-it-works.md"><b>Deep dive</b></a>
 </p>
@@ -33,7 +34,24 @@ agent, and opens a pull request that explains itself.
 
 ## See it work
 
-Demo screenshots coming soon, from our own runs.
+I tested IssueForge on [issueforge-test-repo](https://github.com/Deepak-Dhinwa/issueforge-test-repo), a small shop app
+(cart, coupons, orders, reports, a CLI) with its own test suite. I opened five
+issues of increasing difficulty and let IssueForge handle each one end to end.
+Every pull request below was written, tested and reviewed by the agents, with
+no manual edits:
+
+| Issue | Kind | Pull request | Steps | Cost | Time |
+|---|---|---|---:|---:|---:|
+| Cancelling an order doesn't put all the items back in stock | bug | [#2](https://github.com/Deepak-Dhinwa/issueforge-test-repo/pull/2) (merged) | 7 | $0.032 | 54 s |
+| Product search crashes when there are fewer than 10 results | bug | [#4](https://github.com/Deepak-Dhinwa/issueforge-test-repo/pull/4) | 8 | $0.028 | ~1 min |
+| Sales report counts cancelled orders as revenue | judgement call | [#6](https://github.com/Deepak-Dhinwa/issueforge-test-repo/pull/6) | 6 | $0.027 | 40 s |
+| FLAT5 coupon makes the order total negative | bug | [#9](https://github.com/Deepak-Dhinwa/issueforge-test-repo/pull/9) | 6 | $0.023 | 33 s |
+| Add a CSV export of orders | feature across files | [#10](https://github.com/Deepak-Dhinwa/issueforge-test-repo/pull/10) | 6 | $0.037 | 45 s |
+
+Planner and Reviewer on Claude Sonnet 5.5, the Coder on Claude Haiku 5.5.
+Each PR adds tests, reports the independent test run, and carries the
+Reviewer's verdict and the run's cost. I checked out every branch, ran its
+tests and tried the change by hand before calling it done.
 
 ---
 
@@ -171,7 +189,8 @@ sequenceDiagram
   <tr>
     <td valign="top">
       <h4>Claude or Gemini</h4>
-      Pick the provider and model per role in <code>.env</code>. Adding another
+      Pick the provider and model per role on the Settings page or in
+      <code>.env</code>. Adding another
       provider means implementing one small interface.
     </td>
     <td valign="top">
@@ -235,6 +254,20 @@ sequenceDiagram
       <a href="#evaluation">More below.</a>
     </td>
   </tr>
+  <tr>
+    <td valign="top">
+      <h4>Run it from the browser</h4>
+      A dashboard to add repositories, start a run on any open issue with one
+      click, watch it live stage by stage, and change models and limits
+      without touching <code>.env</code> or restarting anything.
+    </td>
+    <td valign="top">
+      <h4>Light enough for a 1 GB server</h4>
+      The embedding model runs on ONNX Runtime instead of PyTorch: the same
+      vectors, about half the image size and half the worker's memory. A whole
+      run peaks around 550 MB.
+    </td>
+  </tr>
 </table>
 
 ---
@@ -253,6 +286,11 @@ stops and updates the app:
 ```powershell
 .\IssueForge.cmd stop       # or: restart, update, status, logs, test, help
 ```
+
+The app runs in the background inside Docker: closing the terminal or pressing
+Ctrl+C does **not** stop it. Use `IssueForge.cmd stop` (or the Stop button of
+the `issueforge` group in Docker Desktop). See
+[Running it for a demo](#running-it-for-a-demo) for the full routine.
 
 The steps below are the same thing by hand, for any OS.
 
@@ -401,12 +439,70 @@ curl -H "$H" localhost:8000/runs/<run_id>/steps    # every plan, tool call and r
 | `REPO_MAP_TOKENS` | `1500` | Size of the structural repo map given to the Planner and Coder |
 | `EMBED_MODEL` | `all-MiniLM-L6-v2` | Embedding model for semantic search, run with ONNX Runtime (no PyTorch); its Hugging Face repository needs an ONNX export. Set `EMBED_TOKEN_LIMIT` to its window. See [docs/retrieval.md](docs/retrieval.md#embedding-model) |
 
-Settings are read once at startup. After editing `.env`, run
-`docker compose up -d --force-recreate api worker`. Compose hands the
+Anything set on the dashboard's **Settings** page wins over `.env` and applies
+from the next run, with no restart. `.env` itself is read when the containers
+start: after editing it, run `.\IssueForge.cmd restart` (or
+`docker compose up -d --force-recreate api worker`). Compose hands the
 settings to the containers through the `x-agent-env` block of
 `docker-compose.yml`, and a blank or missing value means the default. See
 [docs/deployment.md §4.1](docs/deployment.md#41-config-only--env).
 </details>
+
+---
+
+## Running it for a demo
+
+IssueForge doesn't need to run all the time. I start it when I want to show
+it and stop it afterwards. Runs, repositories and settings are kept in Docker
+volumes between sessions, and nothing costs money while it is stopped: only a
+run's model calls are paid for.
+
+**Before the demo (about 5 minutes)**
+
+1. Open **Docker Desktop** and wait until it says it is running.
+2. Double-click **`IssueForge.cmd`**. It starts everything in seconds (the
+   images are already built) and opens the dashboard at
+   <http://localhost:8000/dashboard>.
+3. Sign in with `DASHBOARD_PASSWORD` from `.env`.
+
+**The demo (about 3 minutes)**
+
+1. Open a new issue on a repository you added, for example a small bug in the
+   test shop app. Have the text ready beforehand.
+2. On the dashboard, open **Repositories**, pick the repository, and press
+   **Run** next to the new issue.
+3. Watch the run page fill in live: Plan, Code, Verify, Review, Pull request,
+   with the Planner's diagnosis, each tool call the Coder makes, and the test
+   verdict. It takes 30 to 60 seconds.
+4. Show the result on GitHub: the plan comment on the issue, and the pull
+   request with the fix, the new test, the independent test run, the review
+   and the cost (a few cents).
+5. Optionally show **Settings** (change a model or the budget live) and
+   **Overview** (runs and spend so far).
+
+A practice run the day before is worth it. If the network is slow on the day,
+finished runs and their PRs are always there to show from the **Runs** page.
+
+**After the demo**
+
+```powershell
+.\IssueForge.cmd stop
+```
+
+Then quit Docker Desktop to free its memory. The containers stay stopped
+until the next `IssueForge.cmd`.
+
+| What you do | Does IssueForge stop? |
+|---|---|
+| Close the terminal, or press Ctrl+C in it | No: the launcher only starts the containers and exits |
+| Ctrl+C in `IssueForge.cmd logs` | No: it only stops showing the logs |
+| `IssueForge.cmd stop`, or **Stop** on the `issueforge` group in Docker Desktop | Yes |
+| Quit Docker Desktop without stopping first | Yes, but it starts again with Docker next time |
+
+Locally, GitHub can't reach `localhost`, so issues don't start runs by
+themselves: the **Run** button does it, which suits a demo anyway. For
+automatic runs, use a tunnel ([step 3](#quick-start)) or the
+[Azure setup](#deploy-it).
 
 ---
 
@@ -493,13 +589,16 @@ along the way.
 ## Project layout
 
 ```
-app/            FastAPI gateway: webhooks, manual trigger, read API
+IssueForge.cmd  one-file launcher for Windows: start, stop, restart, update, ...
+app/            FastAPI gateway: webhooks, manual trigger, read API, and the
+                dashboard (app/dashboard: routes, login, templates, CSS)
 workers/        Celery task that runs the whole pipeline for one issue
 agent/          planner, loop (Coder), reviewer, localize (exact locations),
                 repomap (structural map), retrieval + languages (semantic index),
                 sandbox, GitHub, LLM providers
-db/             SQLAlchemy models and Alembic migrations
+db/             SQLAlchemy models, Alembic migrations, dashboard settings
 docker/         api, worker and sandbox images
+deploy/azure/   Compose override, Caddyfile and setup script for a small VM
 scripts/        webhook setup, Postgres setup, provider smoke test
 tests/          integration tests (no API keys needed)
 eval/           eval harness, fixture cases with hidden tests, the tool that
@@ -511,9 +610,15 @@ pyproject.toml  package metadata and pytest config ("pip install -e ." installs
 
 **Run the tests:**
 
+```powershell
+.\IssueForge.cmd test             # about 800 tests in Docker, no API key needed
+```
+
+or, with Python 3.12 installed locally:
+
 ```bash
 pip install -r requirements.txt
-python -m pytest tests/ -q        # about 800 tests, no API key needed
+python -m pytest tests/ -q
 ```
 
 The tree-sitter grammars for languages other than Python (pinned in
@@ -546,9 +651,10 @@ metrics, the planned experiments and the retrieval probes are described in
 
 ### Results
 
-These are the original Auto-SWE Agent's numbers, from the same pipeline
-IssueForge inherits; IssueForge's own eval run is still to come. One full run
-on 2026-12-11, every stage on. The Planner and the Reviewer ran
+The harness and its cases come from Auto-SWE Agent, the project IssueForge is
+based on, and so does this run: the same pipeline, measured before my changes.
+My own runs on a real repository are in [See it work](#see-it-work); a fresh
+harness run is on my list. One full run on 2026-12-11, every stage on. The Planner and the Reviewer ran
 on `gemini-3.1-pro-preview`, the Coder on `gemini-3.5-flash`, and retrieval
 used `all-MiniLM-L6-v2`.
 
@@ -609,11 +715,6 @@ does not show what the Planner, the Reviewer or retrieval each add.
   semantic and text search but no exact locations or structural map, and only
   pytest suites are run.
 - **The sandbox needs the target repo's dependencies** baked into its image.
-- **The read API has no authentication.** `GET /runs` and the step traces,
-  which include code the agent read and wrote, are open to anyone who can
-  reach the API. Compose binds it to localhost; a proxy that exposes it should
-  keep those paths private for private repositories. See
-  [docs/persistence.md §5](docs/persistence.md#5-rest-query-api-appmainpy).
 - **The evaluation is small and easy.** The one published run resolved all
   15 cases, but each case is a tiny standard-library repository, it was a
   single run, and the ablations have not been run. See
@@ -679,13 +780,16 @@ does not show what the Planner, the Reviewer or retrieval each add.
 ## Contributing
 
 Issues and pull requests are welcome. Run the test suite before opening a PR, and
-for anything larger than a small fix, open an issue first so we can agree on the
-approach.
+for anything larger than a small fix, open an issue first so I can look at the
+approach with you.
 
 ## License
 
-[MIT](LICENSE). IssueForge is based on
-[Auto-SWE Agent](https://github.com/nadeemshabir/auto-swe-agent) by Nadeem Shabir Mir.
+[MIT](LICENSE). IssueForge is my rebuild of
+[Auto-SWE Agent](https://github.com/nadeemshabir/auto-swe-agent) by Nadeem Shabir Mir:
+I kept its pipeline and added the dashboard, repositories and settings managed
+from the browser, the one-file launcher, the lighter ONNX embedder and the
+Azure setup. The MIT license asks that his copyright line stays, so it does.
 
 <div align="center">
 <br>
