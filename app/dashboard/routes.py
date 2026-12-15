@@ -11,7 +11,10 @@ Pages (all behind the login in app/dashboard/auth.py):
     /dashboard                 overview: totals, activity, recent runs
     /dashboard/runs            every run, filterable
     /dashboard/runs/{id}       one run: pipeline, plan, Coder steps, tests, review
+    /dashboard/repos           repositories: add, remove, see their runs
+    /dashboard/repos/{o}/{n}   one repository: open issues to run, webhook
     /dashboard/new             start a run for an issue
+    /dashboard/settings        models per agent, effort, limits per run
     /dashboard/system          health, models per role, limits
 """
 
@@ -27,8 +30,10 @@ from urllib.parse import parse_qs, urlencode
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
 
 from app.dashboard import auth, data
+from db import app_settings
 
 log = logging.getLogger("app.dashboard")
 
@@ -240,9 +245,14 @@ async def new_run_page(request: Request, session: str = Depends(require_session)
     return _render(request, "new.html", _new_ctx(repo=repo, issue=issue), session)
 
 
+def _allowlist() -> list[str]:
+    from app import main as m
+    return sorted(app_settings.allowed_repos(m.AGENT_REPO_ALLOWLIST), key=str.lower)
+
+
 def _new_ctx(**extra) -> dict:
     from app import main as m
-    return {"nav": "new", "allowlist": sorted(m.AGENT_REPO_ALLOWLIST),
+    return {"nav": "new", "allowlist": _allowlist(),
             "sandbox": m.USE_SANDBOX, "error": None, "repo": "", "issue": "", **extra}
 
 
@@ -302,6 +312,32 @@ async def system_page(request: Request, session: str = Depends(require_session))
     if not isinstance(ready, dict):
         import json
         health = json.loads(ready.body)
+    overrides = app_settings.load_overrides()
+    with app_settings.overrides_applied(overrides):
+        roles = _resolved_roles()
+        limits = [
+            ("Spend per run", _usd_setting(os.getenv("MAX_USD", "5.0"))),
+            ("Tokens per run", os.getenv("MAX_TOTAL_TOKENS", "500000")),
+            ("Model calls per run", os.getenv("MAX_STEPS", "30")),
+            ("Time per run", data.fmt_duration(float(os.getenv("MAX_WALLCLOCK_S", "1800") or 1800))),
+            ("Review rounds", os.getenv("MAX_REVIEW_ROUNDS", "2")),
+            ("Independent test runs", "on" if m._envflag("VERIFY_TESTS", "true") else "off"),
+            ("Sandbox", "on" if m.USE_SANDBOX else "off"),
+        ]
+    keys = {
+        "Anthropic (Claude)": bool(os.getenv("ANTHROPIC_API_KEY")),
+        "Google (Gemini)": bool(os.getenv("GEMINI_API_KEY")),
+        "GitHub token": bool(os.getenv("GITHUB_TOKEN")),
+        "Webhook secret": bool(os.getenv("GITHUB_WEBHOOK_SECRET")),
+    }
+    ctx = {"nav": "system", "health": health, "roles": roles, "keys": keys,
+           "limits": limits, "allowlist": _allowlist(), "overridden": bool(overrides)}
+    return _render(request, "system.html", ctx, session)
+
+
+def _resolved_roles() -> list[dict]:
+    """(role, provider, model) as the next run would resolve them, from the
+    current environment (call inside overrides_applied)."""
     roles = []
     try:
         from agent.providers import ROLES, resolve_role
@@ -313,24 +349,263 @@ async def system_page(request: Request, session: str = Depends(require_session))
                 roles.append({"role": role, "provider": "–", "model": "–", "error": str(e)})
     except Exception as e:
         roles.append({"role": "all", "provider": "–", "model": "–", "error": str(e)})
-    keys = {
-        "Anthropic (Claude)": bool(os.getenv("ANTHROPIC_API_KEY")),
-        "Google (Gemini)": bool(os.getenv("GEMINI_API_KEY")),
-        "GitHub token": bool(os.getenv("GITHUB_TOKEN")),
-        "Webhook secret": bool(os.getenv("GITHUB_WEBHOOK_SECRET")),
-    }
-    limits = [
-        ("Spend per run", _usd_setting(os.getenv("MAX_USD", "5.0"))),
-        ("Tokens per run", os.getenv("MAX_TOTAL_TOKENS", "500000")),
-        ("Model calls per run", os.getenv("MAX_STEPS", "30")),
-        ("Time per run", data.fmt_duration(float(os.getenv("MAX_WALLCLOCK_S", "1800") or 1800))),
-        ("Review rounds", os.getenv("MAX_REVIEW_ROUNDS", "2")),
-        ("Independent test runs", "on" if m._envflag("VERIFY_TESTS", "true") else "off"),
-        ("Sandbox", "on" if m.USE_SANDBOX else "off"),
-    ]
-    ctx = {"nav": "system", "health": health, "roles": roles, "keys": keys,
-           "limits": limits, "allowlist": sorted(m.AGENT_REPO_ALLOWLIST)}
-    return _render(request, "system.html", ctx, session)
+    return roles
+
+
+# ── repositories ─────────────────────────────────────────────────────────────
+
+_OK_MESSAGES = {
+    "added": "Repository added. Its issues are listed below; run one, or open one on GitHub.",
+    "removed": "Repository removed. Its past runs stay in the history.",
+    "webhook": "Webhook connected. New and labelled issues now start a run on their own.",
+    "saved": "Settings saved. They apply from the next run; no restart needed.",
+    "reset": "All settings are back to the values from .env.",
+}
+
+
+def _github():
+    from agent.github import GitHubClient
+    return GitHubClient()
+
+
+def _public_url() -> str:
+    return (os.getenv("PUBLIC_URL") or "").strip().rstrip("/")
+
+
+def _repos_ctx(**extra) -> dict:
+    from app import main as m
+    dash = {r.slug.lower(): r for r in app_settings.dashboard_repos()}
+    env = {r.lower(): r for r in m.AGENT_REPO_ALLOWLIST}
+    stats = {}
+    try:
+        with _get_session() as db:
+            stats = data.repo_stats(db)
+    except Exception as e:
+        log.warning("dashboard: repo stats unavailable: %s", e)
+    rows = []
+    for key in sorted(set(dash) | set(env)):
+        row = dash.get(key)
+        rows.append({
+            "slug": row.slug if row else env[key],
+            "source": "dashboard" if row else ".env",
+            "in_env": key in env,
+            "private": bool(row.private) if row else None,
+            "webhook": bool(row and row.webhook_id),
+            "stats": stats.get(key, {"runs": 0, "prs": 0, "spend": 0.0, "last": None}),
+        })
+    return {"nav": "repos", "repos": rows, "error": None, "value": "",
+            "token_set": bool(os.getenv("GITHUB_TOKEN")), **extra}
+
+
+@router.get("/repos")
+async def repos_page(request: Request, session: str = Depends(require_session), ok: str = ""):
+    return _render(request, "repos.html", _repos_ctx(ok=_OK_MESSAGES.get(ok)), session)
+
+
+@router.post("/repos")
+async def repos_add(request: Request, session: str = Depends(require_session)):
+    form = await _form(request)
+    raw = (form.get("repo") or "").strip()
+    if not auth.valid_csrf(session, form.get("csrf")):
+        return _render(request, "repos.html", _repos_ctx(
+            value=raw, error="Your session changed. Reload the page and try again."),
+            session, status_code=403)
+    slug = app_settings.normalize_repo(raw)
+    if not slug:
+        return _render(request, "repos.html", _repos_ctx(
+            value=raw, error="Enter a repository as owner/name, or paste its GitHub link."),
+            session, status_code=400)
+    from agent.github import GitHubError
+    try:
+        info = await run_in_threadpool(_github().get_repo, slug)
+    except GitHubError as e:
+        msg = ("GitHub could not find it, or the token cannot see it. For a private "
+               "repository the token needs the repo scope." if e.status == 404
+               else f"GitHub did not answer: {e}")
+        return _render(request, "repos.html", _repos_ctx(value=raw, error=msg), session,
+                       status_code=400)
+    perms = info.get("permissions") or {}
+    if perms and not perms.get("push"):
+        return _render(request, "repos.html", _repos_ctx(value=raw, error=(
+            f"The token can read {info.get('full_name', slug)} but cannot push to it, so "
+            f"the agent could not open a pull request. Use a repository you own or "
+            f"collaborate on, or a fork.")), session, status_code=400)
+    from db.models import Repository
+    full = info.get("full_name") or slug
+    try:
+        with _get_session() as db:
+            existing = [r for r in db.query(Repository).all() if r.slug.lower() == full.lower()]
+            if existing:
+                existing[0].default_branch = info.get("default_branch")
+            else:
+                db.add(Repository(slug=full, default_branch=info.get("default_branch"),
+                                  private=1 if info.get("private") else 0))
+    except Exception as e:
+        log.warning("dashboard: could not add %s: %s", full, e)
+        return _render(request, "repos.html", _repos_ctx(
+            value=raw, error=f"Could not save it: {e}"), session, status_code=503)
+    log.info("dashboard: added repository %s", full)
+    owner, name = full.split("/", 1)
+    return RedirectResponse(f"/dashboard/repos/{owner}/{name}?ok=added", status_code=303)
+
+
+@router.post("/repos/remove")
+async def repos_remove(request: Request, session: str = Depends(require_session)):
+    form = await _form(request)
+    if not auth.valid_csrf(session, form.get("csrf")):
+        return _render(request, "repos.html", _repos_ctx(
+            error="Your session changed. Reload the page and try again."), session, status_code=403)
+    slug = (form.get("repo") or "").strip()
+    from db.models import Repository
+    try:
+        with _get_session() as db:
+            for r in db.query(Repository).all():
+                if r.slug.lower() == slug.lower():
+                    db.delete(r)
+    except Exception as e:
+        return _render(request, "repos.html", _repos_ctx(error=f"Could not remove it: {e}"),
+                       session, status_code=503)
+    log.info("dashboard: removed repository %s", slug)
+    return RedirectResponse("/dashboard/repos?ok=removed", status_code=303)
+
+
+def _repo_detail_ctx(slug: str, **extra) -> dict | None:
+    """None when `slug` is not one of the allowed repositories."""
+    allowed = {a.lower(): a for a in _allowlist()}
+    if slug.lower() not in allowed:
+        return None
+    slug = allowed[slug.lower()]
+    row = next((r for r in app_settings.dashboard_repos() if r.slug.lower() == slug.lower()), None)
+    return {"nav": "repos", "slug": slug, "row": row, "issues": [], "latest": {},
+            "issues_error": None, "error": None, "public_url": _public_url(),
+            "secret_set": bool(os.getenv("GITHUB_WEBHOOK_SECRET")), **extra}
+
+
+async def _load_issues(ctx: dict) -> None:
+    from agent.github import GitHubError
+    try:
+        ctx["issues"] = await run_in_threadpool(_github().list_open_issues, ctx["slug"])
+    except GitHubError as e:
+        ctx["issues_error"] = str(e)
+    try:
+        with _get_session() as db:
+            latest = data.latest_runs_by_issue(db, ctx["slug"])
+            db.expunge_all()
+            ctx["latest"] = latest
+    except Exception as e:
+        log.warning("dashboard: runs for %s unavailable: %s", ctx["slug"], e)
+
+
+@router.get("/repos/{owner}/{name}")
+async def repo_page(request: Request, owner: str, name: str,
+                    session: str = Depends(require_session), ok: str = ""):
+    ctx = _repo_detail_ctx(f"{owner}/{name}", ok=_OK_MESSAGES.get(ok))
+    if ctx is None:
+        return _render(request, "repos.html", _repos_ctx(
+            error=f"{owner}/{name} is not one of your repositories. Add it first."),
+            session, status_code=404)
+    await _load_issues(ctx)
+    return _render(request, "repo.html", ctx, session)
+
+
+@router.post("/repos/{owner}/{name}/webhook")
+async def repo_webhook(request: Request, owner: str, name: str,
+                       session: str = Depends(require_session)):
+    form = await _form(request)
+    ctx = _repo_detail_ctx(f"{owner}/{name}")
+    if ctx is None:
+        raise HTTPException(status_code=404)
+    error = None
+    secret = (os.getenv("GITHUB_WEBHOOK_SECRET") or "").strip()
+    if not auth.valid_csrf(session, form.get("csrf")):
+        error = "Your session changed. Reload the page and try again."
+    elif not ctx["public_url"].startswith("https://"):
+        error = "Set PUBLIC_URL in .env to this app's public https address first."
+    elif not secret:
+        error = "Set GITHUB_WEBHOOK_SECRET in .env first."
+    else:
+        from agent.github import GitHubError
+        try:
+            hook_id = await run_in_threadpool(
+                _github().ensure_issue_webhook, ctx["slug"],
+                ctx["public_url"] + "/webhooks/github", secret)
+        except GitHubError as e:
+            error = (f"GitHub refused: {e}. The token needs admin rights on the repository "
+                     f"(the write:repo_hook scope).")
+        else:
+            from db.models import Repository
+            try:
+                with _get_session() as db:
+                    for r in db.query(Repository).all():
+                        if r.slug.lower() == ctx["slug"].lower():
+                            r.webhook_id = hook_id
+            except Exception as e:
+                log.warning("dashboard: could not record webhook for %s: %s", ctx["slug"], e)
+            return RedirectResponse(f"/dashboard/repos/{owner}/{name}?ok=webhook", status_code=303)
+    ctx["error"] = error
+    await _load_issues(ctx)
+    return _render(request, "repo.html", ctx, session, status_code=400)
+
+
+# ── settings ─────────────────────────────────────────────────────────────────
+
+def _settings_ctx(submitted: dict[str, str] | None = None, errors: list[str] | None = None,
+                  **extra) -> dict:
+    overrides = app_settings.load_overrides()
+    with app_settings.overrides_applied(overrides):
+        roles = {r["role"]: r for r in _resolved_roles()}
+    fields = []
+    for f in app_settings.FIELDS:
+        value, source = app_settings.effective(f.key, overrides)
+        role = f.key.split("_", 1)[0].lower()
+        if role in roles and f.key.endswith(("_PROVIDER", "_MODEL")) and source == "default":
+            # Roles inherit LLM_PROVIDER and that provider's default model.
+            value = roles[role]["provider" if f.key.endswith("_PROVIDER") else "model"]
+            source = "inherited"
+        fields.append({
+            "f": f, "now": value, "source": source,
+            "value": (submitted or {}).get(f.key, overrides.get(f.key, "")),
+            "overridden": f.key in overrides,
+        })
+    return {"nav": "settings", "fields": fields, "errors": errors or [],
+            "any_override": bool(overrides), **extra}
+
+
+@router.get("/settings")
+async def settings_page(request: Request, session: str = Depends(require_session), ok: str = ""):
+    return _render(request, "settings.html", _settings_ctx(ok=_OK_MESSAGES.get(ok)), session)
+
+
+@router.post("/settings")
+async def settings_submit(request: Request, session: str = Depends(require_session)):
+    form = await _form(request)
+    if not auth.valid_csrf(session, form.get("csrf")):
+        return _render(request, "settings.html", _settings_ctx(
+            errors=["Your session changed. Reload the page and try again."]),
+            session, status_code=403)
+    if form.get("action") == "reset":
+        values: dict[str, str | None] = {f.key: None for f in app_settings.FIELDS}
+        ok = "reset"
+    else:
+        values, errors = {}, []
+        for f in app_settings.FIELDS:
+            value, err = app_settings.validate(f, form.get(f.key))
+            if err:
+                errors.append(err)
+            values[f.key] = value
+        if errors:
+            submitted = {f.key: form.get(f.key, "") for f in app_settings.FIELDS}
+            return _render(request, "settings.html", _settings_ctx(submitted, errors),
+                           session, status_code=400)
+        ok = "saved"
+    try:
+        app_settings.save_overrides(values)
+    except Exception as e:
+        log.warning("dashboard: could not save settings: %s", e)
+        return _render(request, "settings.html", _settings_ctx(
+            errors=[f"Could not save: {e}"]), session, status_code=503)
+    log.info("dashboard: settings %s", ok)
+    return RedirectResponse(f"/dashboard/settings?ok={ok}", status_code=303)
 
 
 def install(app: FastAPI) -> None:

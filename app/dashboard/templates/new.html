@@ -33,9 +33,9 @@
     <section class="card">
       <div class="card-head"><h2>Before you start</h2></div>
       <div class="card-body prose">
-        <p>{% if allowlist %}Runs are allowed on: {% for r in allowlist %}<code>{{ r }}</code>{{ ", " if not loop.last }}{% endfor %}.{% else %}No allowlist is set, so <b>any</b> repository the GitHub token can reach is allowed. Set <code>AGENT_REPO_ALLOWLIST</code> before sharing this deployment.{% endif %}</p>
+        <p>{% if allowlist %}Runs are allowed on: {% for r in allowlist %}<code>{{ r }}</code>{{ ", " if not loop.last }}{% endfor %}.{% else %}No repositories are listed, so <b>any</b> repository the GitHub token can reach is allowed. Add yours on the <a href="/dashboard/repos">Repositories</a> page.{% endif %}</p>
         <p>Test runs happen {% if sandbox %}in the locked-down sandbox{% else %}in the worker, without the sandbox: use only repositories you trust{% endif %}.</p>
-        <p>The run's budget limits are on the <a href="/dashboard/system">System</a> page.</p>
+        <p>Models and the run's budget are on the <a href="/dashboard/settings">Settings</a> page.</p>
       </div>
     </section>
   </aside>

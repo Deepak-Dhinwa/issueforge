@@ -20,7 +20,9 @@
     <nav class="nav" aria-label="Main">
       <a href="/dashboard" {% if nav == "overview" %}aria-current="page"{% endif %}>{{ m.icon("overview") }}<span>Overview</span></a>
       <a href="/dashboard/runs" {% if nav == "runs" %}aria-current="page"{% endif %}>{{ m.icon("runs") }}<span>Runs</span></a>
+      <a href="/dashboard/repos" {% if nav == "repos" %}aria-current="page"{% endif %}>{{ m.icon("repo") }}<span>Repositories</span></a>
       <a href="/dashboard/new" {% if nav == "new" %}aria-current="page"{% endif %}>{{ m.icon("plus") }}<span>New run</span></a>
+      <a href="/dashboard/settings" {% if nav == "settings" %}aria-current="page"{% endif %}>{{ m.icon("settings") }}<span>Settings</span></a>
       <a href="/dashboard/system" {% if nav == "system" %}aria-current="page"{% endif %}>{{ m.icon("system") }}<span>System</span></a>
     </nav>
     <div class="top-actions">

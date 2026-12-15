@@ -635,6 +635,16 @@ def run_issue(
         to the Celery task id, then to a fresh UUID, so a bare
         `run_issue.delay(repo, n)` still works.
     """
+    # Settings saved from the dashboard win over .env for this run (models,
+    # effort, budget). Applied before anything reads them; db/app_settings.py.
+    from db import app_settings
+    overrides = app_settings.load_overrides()
+    app_settings.apply_overrides(overrides)
+    verify_tests = (overrides["VERIFY_TESTS"] == "true" if "VERIFY_TESTS" in overrides
+                    else VERIFY_TESTS)
+    max_review_rounds = (int(overrides["MAX_REVIEW_ROUNDS"]) if "MAX_REVIEW_ROUNDS" in overrides
+                         else MAX_REVIEW_ROUNDS)
+
     # Lazy imports — heavy deps (LLM SDKs, sentence-transformers, chromadb)
     # should only load inside the worker, not when the Celery app starts.
     from agent.github import (
@@ -748,10 +758,10 @@ def run_issue(
         # is refused here before anything touches the repository: no issue
         # fetch, clone or model call, and no comment on the issue, which would
         # itself be a write to a repository the operator did not allow.
-        if AGENT_REPO_ALLOWLIST and repo not in AGENT_REPO_ALLOWLIST:
+        if not app_settings.repo_allowed(repo, AGENT_REPO_ALLOWLIST):
             result["status"] = "repo_not_allowed"
-            result["error"] = (f"repository {repo!r} is not in AGENT_REPO_ALLOWLIST; "
-                               f"nothing was done")
+            result["error"] = (f"repository {repo!r} is not in AGENT_REPO_ALLOWLIST "
+                               f"or the dashboard's repositories; nothing was done")
             log.error("[%s] %s", run_id_str, result["error"])
             return result
 
@@ -991,7 +1001,7 @@ def run_issue(
         # this executes exactly the code the maintainer pushed.
         baseline_exit: int | None = None
         baseline_output = ""
-        if VERIFY_TESTS:
+        if verify_tests:
             from agent.loop import run_test_suite
             log.info("[%s] baseline test run", run_id_str)
             baseline_exit, baseline_output = run_test_suite(workspace, sandbox=sandbox)
@@ -1113,7 +1123,7 @@ def run_issue(
         # last_test_output may predate its final edit. The verdict is compared
         # against the baseline from step 4b and shipped in the PR.
         verification: dict | None = None
-        if VERIFY_TESTS and best_result is not None:
+        if verify_tests and best_result is not None:
             log.info("[%s] independent verification run", run_id_str)
             verification = _run_verification(workspace, sandbox, baseline_exit)
             log.info("[%s] verification verdict: %s (exit %s)",
@@ -1156,9 +1166,9 @@ def run_issue(
             concern_audit: dict | None = None
             tests_at_review = (verification or {}).get("test_count")
 
-            for review_round in range(MAX_REVIEW_ROUNDS):
+            for review_round in range(max_review_rounds):
                 log.info("[%s] running Reviewer (round %d/%d)",
-                         run_id_str, review_round + 1, MAX_REVIEW_ROUNDS)
+                         run_id_str, review_round + 1, max_review_rounds)
                 try:
                     review, rev_usage = run_reviewer(
                         issue.to_task(), plan, diff_text, test_output,
@@ -1204,7 +1214,7 @@ def run_issue(
                              run_id_str, review_round + 1)
                     break
 
-                if review_round < MAX_REVIEW_ROUNDS - 1:
+                if review_round < max_review_rounds - 1:
                     # Re-run the Coder with reviewer feedback.
                     log.info("[%s] Reviewer requested changes — re-running Coder",
                              run_id_str)
@@ -1260,7 +1270,7 @@ def run_issue(
                     test_evidence = ReActAgent.extract_test_evidence(rerun.final_text)
                     # Refresh test output + diff for the next review round.
                     test_output = agent.last_test_output
-                    if VERIFY_TESTS:
+                    if verify_tests:
                         verification = _run_verification(workspace, sandbox,
                                                          baseline_exit)
                         test_output = (

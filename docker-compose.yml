@@ -87,6 +87,8 @@ x-agent-env: &agent-env
   DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD:-}
   DASHBOARD_SESSION_HOURS: ${DASHBOARD_SESSION_HOURS:-12}
   DASHBOARD_COOKIE_SECURE: ${DASHBOARD_COOKIE_SECURE:-auto}
+  # The app's public https address; enables the dashboard's "Connect webhook".
+  PUBLIC_URL: ${PUBLIC_URL:-}
 
   # ── Budget ────────────────────────────────────────────────────────────────
   MAX_STEPS: ${MAX_STEPS:-30}

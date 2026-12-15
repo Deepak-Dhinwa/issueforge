@@ -393,3 +393,35 @@ pre.code {
 @media (forced-colors: active) {
   .pill::before, .stage .dot { border: 1px solid CanvasText; }
 }
+
+/* ── repositories & settings ─────────────────────────────────────────────── */
+.btn-sm { height: 30px; padding: 0 10px; font-size: 10.5px; }
+.btn-quiet { border-color: transparent; color: var(--text-muted); }
+.btn-quiet:hover { color: var(--bad-ink); border-color: var(--border); }
+.btn-danger { color: var(--bad-ink); }
+.btn-danger:hover { border-color: var(--bad-ink); }
+.row-title { font-weight: 500; color: var(--text-primary); text-decoration: none; }
+.row-title:hover { text-decoration: underline; text-underline-offset: 3px; }
+.row-sub { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+td.row-actions { text-align: right; white-space: nowrap; }
+td.row-actions > * { display: inline-flex; vertical-align: middle; margin-left: 6px; }
+.inline-form { display: flex; gap: 10px; }
+.inline-form input { flex: 1; height: 42px; }
+.eyebrow a { color: inherit; text-decoration: none; }
+.eyebrow a:hover { color: var(--text-primary); }
+.settings .setting { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, .9fr); gap: 20px; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+.settings .setting:last-child { border-bottom: 0; }
+.setting-label label { font-family: var(--font); letter-spacing: -.01em; text-transform: none; font-weight: 500; font-size: 14px; color: var(--text-primary); margin: 0; }
+.setting-label .hint { margin-top: 4px; }
+.setting-input input, .setting-input select { width: 100%; height: 40px; }
+.setting-now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 12px; }
+.setting-now code { font-size: 12px; }
+.setting-now .source { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-muted); }
+.setting-now .source.is-set { color: var(--accent); }
+.form-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .settings .setting { grid-template-columns: 1fr; gap: 10px; }
+  .inline-form { flex-direction: column; }
+  .inline-form .btn { height: 42px; }
+  .inline-form input { flex: none; }
+}

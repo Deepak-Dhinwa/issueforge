@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Configuration</div>
+    <h1>Settings</h1>
+    <p>Models and limits for every run. A value saved here wins over <code>.env</code>; leave a field empty to use <code>.env</code>. Keys and passwords stay in <code>.env</code>.</p>
+  </div>
+</div>
+
+{% if ok %}<div class="callout success" role="status" style="margin-bottom:16px">{{ m.icon("check") }}<span>{{ ok }}</span></div>{% endif %}
+{% if errors %}<div class="callout danger" role="alert" style="margin-bottom:16px">{{ m.icon("alert") }}<span>{% for e in errors %}{{ e }}{% if not loop.last %}<br>{% endif %}{% endfor %}</span></div>{% endif %}
+
+<form method="post" action="/dashboard/settings">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% for group, title, sub in [("models", "Models", "Which model each agent uses. Cheaper models cost less per run; the Coder uses the most tokens."), ("limits", "Limits per run", "A run stops when it reaches any of these.")] %}
+  <section class="card" style="margin-bottom:20px">
+    <div class="card-head"><div><h2>{{ title }}</h2><div class="sub">{{ sub }}</div></div></div>
+    <div class="settings">
+      {% for row in fields if row.f.group == group %}
+      {% set f = row.f %}
+      <div class="setting">
+        <div class="setting-label">
+          <label for="{{ f.key }}">{{ f.label }}</label>
+          {% if f.help %}<div class="hint">{{ f.help }}</div>{% endif %}
+        </div>
+        <div class="setting-input">
+          {% if f.kind in ("choice", "flag") %}
+            <select id="{{ f.key }}" name="{{ f.key }}">
+              <option value="">Use .env</option>
+              {% for c in (f.choices if f.kind == "choice" else ["true", "false"]) %}
+              <option value="{{ c }}" {% if row.value == c %}selected{% endif %}>{{ {"true": "on", "false": "off"}.get(c, c) if f.kind == "flag" else c }}</option>
+              {% endfor %}
+            </select>
+          {% else %}
+            <input id="{{ f.key }}" name="{{ f.key }}" type="text" value="{{ row.value }}" placeholder="Use .env" autocomplete="off"
+              {% if f.kind in ("int", "float") %}inputmode="decimal"{% endif %}
+              {% if f.suggestions %}list="{{ f.key }}-list"{% endif %}>
+            {% if f.suggestions %}<datalist id="{{ f.key }}-list">{% for sgt in f.suggestions %}<option value="{{ sgt }}">{% endfor %}</datalist>{% endif %}
+          {% endif %}
+        </div>
+        <div class="setting-now">
+          <span class="muted">now</span>
+          <code>{% if f.kind == "flag" %}{{ "on" if row.now in ("true", "1", "yes", "on") else "off" }}{% else %}{{ row.now or "–" }}{% endif %}</code>
+          <span class="source {{ 'is-set' if row.overridden }}">{{ {"dashboard": "set here", ".env": "from .env", "default": "built-in", "inherited": "inherited"}[row.source] }}</span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endfor %}
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">{{ m.icon("check") }}Save settings</button>
+    {% if any_override %}<button class="btn" type="submit" name="action" value="reset" formnovalidate onclick="return confirm('Clear every value saved here and go back to .env?')">Reset to .env</button>{% endif %}
+    <span class="hint">Applies from the next run.</span>
+  </div>
+</form>
+{% endblock %}

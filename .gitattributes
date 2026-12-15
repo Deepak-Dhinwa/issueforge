@@ -24,3 +24,4 @@ Dockerfile*     text eol=lf
 *.jpg  binary
 *.sqlite3 binary
 *.bin  binary
+*.cmd           text eol=crlf

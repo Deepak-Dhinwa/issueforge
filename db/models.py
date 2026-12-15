@@ -23,6 +23,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Column,
     DateTime,
     Float,
@@ -281,6 +282,41 @@ class WebhookEvent(Base):
             "action_taken": self.action_taken,
             "received_at": self.received_at.isoformat() if self.received_at else None,
         }
+
+
+# ── repositories / app_settings ──────────────────────────────────────────────
+
+class Repository(Base):
+    """A repository added from the dashboard.
+
+    Together with AGENT_REPO_ALLOWLIST in .env these are the repositories the
+    agent may work on (db/app_settings.py). The slug is GitHub's own spelling
+    of owner/name, taken from the API when the repository is added, so it
+    matches what webhooks carry.
+    """
+
+    __tablename__ = "repositories"
+
+    slug           = Column(String(255), primary_key=True)
+    default_branch = Column(String(255), nullable=True)
+    private        = Column(Integer, nullable=False, default=0)
+    webhook_id     = Column(BigInteger, nullable=True)
+    added_at       = Column(DateTime(timezone=True), nullable=False, default=_utcnow)
+
+
+class AppSetting(Base):
+    """One setting changed from the dashboard; it wins over .env.
+
+    Only keys named in db/app_settings.py's FIELDS are read. Deleting a row
+    returns the setting to its .env value (or the built-in default).
+    """
+
+    __tablename__ = "app_settings"
+
+    key        = Column(String(64), primary_key=True)
+    value      = Column(Text, nullable=False)
+    updated_at = Column(DateTime(timezone=True), nullable=False, default=_utcnow,
+                        onupdate=_utcnow)
 
 
 # ═════════════════════════════════════════════════════════════════════════════

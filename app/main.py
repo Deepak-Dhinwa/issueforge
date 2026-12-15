@@ -192,11 +192,14 @@ def require_read_token(
 
 
 def _check_repo_allowed(repo: str) -> None:
-    """Reject repositories outside the allowlist, when one is configured."""
-    if AGENT_REPO_ALLOWLIST and repo not in AGENT_REPO_ALLOWLIST:
+    """Reject repositories outside the allowlist: AGENT_REPO_ALLOWLIST plus the
+    repositories added in the dashboard. With neither, any is allowed."""
+    from db import app_settings
+    if not app_settings.repo_allowed(repo, AGENT_REPO_ALLOWLIST):
         raise HTTPException(
             status_code=403,
-            detail=f"Repository {repo!r} is not in AGENT_REPO_ALLOWLIST",
+            detail=(f"Repository {repo!r} is not in AGENT_REPO_ALLOWLIST or the "
+                    f"dashboard's repositories"),
         )
 
 
@@ -354,8 +357,9 @@ async def webhook_github(
     # webhook we configured — but if an allowlist is set, honour it here too.
     # Treated as non-actionable (204) rather than an error: from GitHub's side
     # there is nothing to retry.
-    if AGENT_REPO_ALLOWLIST and issue.repo not in AGENT_REPO_ALLOWLIST:
-        log.warning("webhook: %s is not in AGENT_REPO_ALLOWLIST — ignoring", issue.repo)
+    from db import app_settings
+    if not app_settings.repo_allowed(issue.repo, AGENT_REPO_ALLOWLIST):
+        log.warning("webhook: %s is not an allowed repository — ignoring", issue.repo)
         _mark_event("skipped", repo=issue.repo, issue_number=issue.number)
         return Response(status_code=204)
 

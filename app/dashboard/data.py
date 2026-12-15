@@ -267,6 +267,35 @@ def known_repos(session) -> list[str]:
     return [r for (r,) in session.query(Run.repo).distinct().order_by(Run.repo).all()]
 
 
+def repo_stats(session) -> dict[str, dict]:
+    """Per repository (lower-cased slug): run count, PRs opened, spend, and
+    the newest run."""
+    from sqlalchemy import func
+    out: dict[str, dict] = {}
+    rows = (session.query(Run.repo, func.count(Run.id), func.coalesce(func.sum(Run.cost_usd), 0.0),
+                          func.max(Run.started_at))
+            .group_by(Run.repo).all())
+    for repo, n, spend, last in rows:
+        d = out.setdefault(repo.lower(), {"runs": 0, "prs": 0, "spend": 0.0, "last": None})
+        d["runs"] += n
+        d["spend"] += float(spend or 0)
+        if last and (d["last"] is None or _aware(last) > _aware(d["last"])):
+            d["last"] = last
+    for (repo,) in session.query(Run.repo).filter(Run.pr_url.isnot(None)).all():
+        out.setdefault(repo.lower(), {"runs": 0, "prs": 0, "spend": 0.0, "last": None})["prs"] += 1
+    return out
+
+
+def latest_runs_by_issue(session, repo: str) -> dict[int, Run]:
+    """The newest run for each issue of `repo` (any spelling of its case)."""
+    from sqlalchemy import func
+    latest: dict[int, Run] = {}
+    for run in (session.query(Run).filter(func.lower(Run.repo) == repo.lower())
+                .order_by(Run.started_at.asc()).all()):
+        latest[run.issue_number] = run
+    return latest
+
+
 # ── run detail ───────────────────────────────────────────────────────────────
 
 STAGES = [

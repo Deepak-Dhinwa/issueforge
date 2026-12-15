@@ -201,9 +201,24 @@ def _placeholders() -> dict[str, tuple[str, ...]]:
     raise AssertionError("ROLES not found in agent/providers/__init__.py")
 
 
+@lru_cache(maxsize=None)
+def _dashboard_setting_keys() -> tuple[str, ...]:
+    """The keys db/app_settings.py offers on the dashboard: the first argument
+    of each Field(...) in its FIELDS. That module reads the environment with
+    `key` as the name, for each of these."""
+    tree = ast.parse((ROOT / "db" / "app_settings.py").read_text(encoding="utf-8"))
+    return tuple(node.args[0].value for node in ast.walk(tree)
+                 if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                 and node.func.id == "Field" and node.args
+                 and isinstance(node.args[0], ast.Constant))
+
+
 def _names(arg: ast.AST, where: str) -> list[str]:
     if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
         return [arg.value]
+    if (isinstance(arg, ast.Name) and arg.id == "key"
+            and where.startswith("db/app_settings.py:")):
+        return list(_dashboard_setting_keys())
     if isinstance(arg, ast.JoinedStr):
         names = [""]
         for part in arg.values:
@@ -314,7 +329,9 @@ def test_the_collector_finds_every_kind_of_read():
     reads = reads_by_name()
     assert any(r.numeric and r.default == "2" for r in reads["MAX_REVIEW_ROUNDS"])
     assert any(r.numeric for r in reads["GEMINI_RETRY_BASE_DELAY"])          # float()
-    assert {r.default for r in reads["VERIFY_TESTS"]} == {"true"}
+    assert {r.default for r in reads["VERIFY_TESTS"]
+            if not r.where.startswith("db/app_settings.py:")} == {"true"}
+    assert any(r.where.startswith("db/app_settings.py:") for r in reads["MAX_USD"])  # via `key`
     assert {r.default for r in reads["USE_SANDBOX"]} == {"false"}            # via _envflag
     assert {"LLM_FALLBACK_MODEL", "PLANNER_PROVIDER", "CODER_MODEL",
             "REVIEWER_PROVIDER"} <= reads.keys()                             # via _env, f-strings

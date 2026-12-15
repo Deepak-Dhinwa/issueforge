@@ -243,6 +243,19 @@ sequenceDiagram
 
 **You need:** Docker with Compose, a GitHub token, and a Gemini or Anthropic API key.
 
+**On Windows, the short way:** double-click **`IssueForge.cmd`**. The first time
+it creates `.env` and opens it in Notepad for your keys; run it again and it
+starts Docker Desktop if needed, builds and starts everything, waits until the
+app is ready and opens the dashboard. Then add a repository on the
+**Repositories** page and press **Run** next to an issue. The same file also
+stops and updates the app:
+
+```powershell
+.\IssueForge.cmd stop       # or: restart, update, status, logs, test, help
+```
+
+The steps below are the same thing by hand, for any OS.
+
 **1. Configure**
 
 ```bash
@@ -256,7 +269,7 @@ cp .env.example .env        # then fill it in
 | `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` | Your LLM key. Set `LLM_PROVIDER` and `LLM_MODEL` to match: `.env.example` is set up for Gemini (`gemini-3.5-flash`); for Anthropic, e.g. `LLM_PROVIDER=anthropic` and `LLM_MODEL=claude-sonnet-5-5`. A blank `LLM_MODEL` means the provider's default model, and one that names the other provider's model is ignored, with a warning in the worker log |
 | `GITHUB_TOKEN` | Reads issues, pushes branches, opens PRs. Needs write access to contents, pull requests and issues, plus webhooks for `scripts/setup_webhook.sh` (step 3) |
 | `GITHUB_WEBHOOK_SECRET` | Any random string; GitHub signs every delivery with it |
-| `AGENT_REPO_ALLOWLIST` | The `owner/name` repos the agent may touch, comma-separated |
+| `AGENT_REPO_ALLOWLIST` | Optional: `owner/name` repos the agent may touch, comma-separated. Easier: add them on the dashboard's Repositories page; the two lists add up |
 | `AGENT_API_TOKEN` | Protects the manual trigger endpoint |
 
 **2. Start the stack**
@@ -317,7 +330,9 @@ password, and with neither the dashboard stays off.
 | **Overview** | Runs, PRs, spend and run time; activity over the last 14 days; outcomes and repositories |
 | **Runs** | Every run, with search and filters by status and repository |
 | **Run** | The pipeline (plan, code, verify, review, PR) live while it runs; the plan; every Coder step and tool call; the independent test verdict; the review and its concerns |
+| **Repositories** | Add a repository (checked with GitHub first) or remove one; per repository, its open issues with a **Run** button, the last run for each, and **Connect webhook** once the app has a public address |
 | **New run** | Start a run from a repository and issue number, or a pasted issue URL |
+| **Settings** | The provider and model for each agent, effort, fallback model, and the limits per run. Saved in the database, applied from the next run, no restart; an empty field means `.env` |
 | **System** | Health, which credentials are set (never their values), the model per agent and the limits per run |
 
 It is server-rendered by the API itself (Jinja templates, one stylesheet and
@@ -458,11 +473,20 @@ on. Details and the threat model:
 
 ## Deploy it
 
-The same Compose stack runs on one small cloud VM, with Caddy in front for
-automatic HTTPS (an Azure B-series VM costs a few dollars a month).
+The same Compose stack runs on one small cloud VM with 1 GB of memory (the
+Azure for Students free sizes), with Caddy in front for automatic HTTPS. On the
+VM:
 
-[docs/deployment.md](docs/deployment.md) covers the setup, why a VM rather than a
-container platform, and every problem hit along the way.
+```bash
+git clone https://github.com/Deepak-Dhinwa/issueforge.git && cd issueforge
+bash deploy/azure/setup.sh
+```
+
+[docs/deploy-azure.md](docs/deploy-azure.md) walks through creating the VM, the
+DNS name, the setup script and connecting webhooks from the dashboard.
+[docs/deployment.md](docs/deployment.md) is the upstream project's deployment
+record, kept for why a VM rather than a container platform and the problems hit
+along the way.
 
 ---
 
@@ -489,7 +513,7 @@ pyproject.toml  package metadata and pytest config ("pip install -e ." installs
 
 ```bash
 pip install -r requirements.txt
-python -m pytest tests/ -q        # about 760 tests, no API key needed
+python -m pytest tests/ -q        # about 800 tests, no API key needed
 ```
 
 The tree-sitter grammars for languages other than Python (pinned in

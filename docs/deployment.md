@@ -1,5 +1,8 @@
 # Deployment — Azure VM
 
+> **To deploy IssueForge, follow [deploy-azure.md](deploy-azure.md).** It has
+> the setup script and the small-VM settings.
+>
 > **Inherited document.** This is the deployment record of the upstream
 > project, Auto-SWE Agent, with names changed. The region, VM size, times and
 > war stories describe that deployment, not an IssueForge one. It is kept

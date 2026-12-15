@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Repositories{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Workspace</div>
+    <h1>Repositories</h1>
+    <p>The repositories the agents may work on. Add one, then run any of its open issues.</p>
+  </div>
+</div>
+
+{% if ok %}<div class="callout success" role="status" style="margin-bottom:16px">{{ m.icon("check") }}<span>{{ ok }}</span></div>{% endif %}
+{% if error %}<div class="callout danger" role="alert" style="margin-bottom:16px">{{ m.icon("alert") }}<span>{{ error }}</span></div>{% endif %}
+
+<section class="card" style="margin-bottom:20px">
+  <div class="card-body" style="padding:20px">
+    <form class="inline-form" method="post" action="/dashboard/repos">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label class="sr-only" for="repo">Repository</label>
+      <input id="repo" name="repo" type="text" value="{{ value }}" placeholder="owner/name, or paste the GitHub link" required autocomplete="off">
+      <button class="btn btn-primary" type="submit">{{ m.icon("plus") }}Add repository</button>
+    </form>
+    <div class="hint">IssueForge checks with GitHub that the token can see it and push to it.{% if not token_set %} <b>GITHUB_TOKEN is not set</b>, so this will fail.{% endif %}</div>
+  </div>
+</section>
+
+<section class="card">
+  {% if repos %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Repository</th><th class="num">Runs</th><th class="num hide-sm">Pull requests</th><th class="num hide-sm">Spend</th><th class="num">Last run</th><th></th></tr></thead>
+    <tbody>
+      {% for r in repos %}
+      {% set owner, name = r.slug.split("/", 1) %}
+      <tr>
+        <td><a class="row-title" href="/dashboard/repos/{{ owner }}/{{ name }}">{{ r.slug }}</a>
+          <div class="row-sub">{% if r.source == ".env" %}from .env{% else %}added here{% if r.private %} · private{% endif %}{% endif %}{% if r.webhook %} · webhook on{% endif %}</div></td>
+        <td class="num">{{ r.stats.runs }}</td>
+        <td class="num hide-sm">{{ r.stats.prs }}</td>
+        <td class="num hide-sm">{{ r.stats.spend | usd }}</td>
+        <td class="num">{{ r.stats.last | ago if r.stats.last else "–" }}</td>
+        <td class="row-actions">
+          <a class="btn btn-sm" href="/dashboard/repos/{{ owner }}/{{ name }}">Issues</a>
+          {% if r.source == "dashboard" %}
+          <form method="post" action="/dashboard/repos/remove" onsubmit="return confirm('Remove {{ r.slug }}? Its past runs stay in the history.')">
+            <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="repo" value="{{ r.slug }}">
+            <button class="btn btn-sm btn-quiet" type="submit" aria-label="Remove {{ r.slug }}">{{ m.icon("trash") }}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty">{{ m.icon("repo") }}<h3>No repositories yet</h3><p>Add one above. Until you do, any repository the token can reach is allowed.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

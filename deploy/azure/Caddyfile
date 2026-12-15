@@ -1,0 +1,14 @@
+# The only way into IssueForge on the server: Caddy terminates HTTPS (a free
+# Let's Encrypt certificate, renewed on its own) and passes requests to the
+# API, which publishes no port of its own. DOMAIN comes from .env.
+{$DOMAIN} {
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "same-origin"
+		-Server
+	}
+	reverse_proxy api:8000
+}

@@ -38,7 +38,7 @@
   </section>
 
   <section class="card">
-    <div class="card-head"><div><h2>Models</h2><div class="sub">Each agent can use its own provider and model</div></div></div>
+    <div class="card-head"><div><h2>Models</h2><div class="sub">Each agent can use its own provider and model</div></div><a class="btn btn-sm" href="/dashboard/settings">Change</a></div>
     <div class="table-wrap"><table>
       <thead><tr><th>Agent</th><th>Provider</th><th>Model</th></tr></thead>
       <tbody>
@@ -50,12 +50,12 @@
   </section>
 
   <section class="card">
-    <div class="card-head"><div><h2>Limits per run</h2><div class="sub">Shared by all three agents</div></div></div>
+    <div class="card-head"><div><h2>Limits per run</h2><div class="sub">Shared by all three agents{% if overridden %} · some set in Settings{% endif %}</div></div><a class="btn btn-sm" href="/dashboard/settings">Change</a></div>
     <div class="card-body">
       <dl class="kv">{% for k, v in limits %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
       <div class="section-label">Allowed repositories</div>
       {% if allowlist %}<div class="files">{% for r in allowlist %}<code>{{ r }}</code>{% endfor %}</div>
-      {% else %}<div class="callout warn">{{ m.icon("alert") }}<span>No allowlist: any repository is allowed. Set <code>AGENT_REPO_ALLOWLIST</code>.</span></div>{% endif %}
+      {% else %}<div class="callout warn">{{ m.icon("alert") }}<span>No repositories listed, so any repository is allowed. Add yours on the <a href="/dashboard/repos">Repositories</a> page.</span></div>{% endif %}
     </div>
   </section>
 </div>

@@ -304,6 +304,40 @@ class GitHubClient:
             raise GitHubError(f"{repo}#{number} is a pull request, not an issue")
         return Issue.from_api(data, repo)
 
+    def get_repo(self, repo: str) -> dict:
+        """Repository metadata: full_name, private, default_branch, html_url,
+        and `permissions` (what this token may do), when GitHub sends it."""
+        _validate_repo(repo)
+        data = self._request("GET", f"/repos/{repo}")
+        return data if isinstance(data, dict) else {}
+
+    def list_open_issues(self, repo: str, *, limit: int = 50) -> list[Issue]:
+        """Open issues, newest first, without pull requests (the issues
+        endpoint returns both)."""
+        _validate_repo(repo)
+        data = self._request("GET", f"/repos/{repo}/issues", params={
+            "state": "open", "sort": "created", "direction": "desc",
+            "per_page": max(1, min(int(limit), 100)),
+        })
+        return [Issue.from_api(d, repo) for d in (data if isinstance(data, list) else [])
+                if isinstance(d, dict) and "pull_request" not in d]
+
+    def ensure_issue_webhook(self, repo: str, url: str, secret: str) -> int:
+        """Point the repository's IssueForge webhook at `url`: update the hook
+        that already ends in /webhooks/github, or create one. Sends 'issues'
+        events, signed with `secret`. Returns the hook id. Needs admin rights
+        on the repository (a classic token's admin:repo_hook or write:repo_hook)."""
+        _validate_repo(repo)
+        config = {"url": url, "content_type": "json", "secret": secret, "insecure_ssl": "0"}
+        body = {"active": True, "events": ["issues"], "config": config}
+        hooks = self._request("GET", f"/repos/{repo}/hooks")
+        for h in hooks if isinstance(hooks, list) else []:
+            if str((h.get("config") or {}).get("url", "")).rstrip("/").endswith("/webhooks/github"):
+                self._request("PATCH", f"/repos/{repo}/hooks/{int(h['id'])}", body=body)
+                return int(h["id"])
+        created = self._request("POST", f"/repos/{repo}/hooks", body={"name": "web", **body})
+        return int(created["id"])
+
     def get_default_branch(self, repo: str) -> str:
         """Return the repo's default branch (e.g. 'main')."""
         _validate_repo(repo)

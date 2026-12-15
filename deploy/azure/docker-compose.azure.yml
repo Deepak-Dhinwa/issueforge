@@ -1,0 +1,67 @@
+# Server override for a small VM (1 GB of memory: Azure B1s or B2ats_v2).
+# deploy/azure/setup.sh uses it; by hand:
+#
+#   docker compose -f docker-compose.yml -f deploy/azure/docker-compose.azure.yml up -d
+#
+# What it changes from docker-compose.yml:
+# - Caddy in front, on ports 80 and 443, with automatic HTTPS for $DOMAIN.
+#   The API stays on 127.0.0.1:8000 only (for checks from the VM itself);
+#   from outside, Caddy is the only way in.
+# - The API trusts Caddy's X-Forwarded-For (FORWARDED_ALLOW_IPS), so the login
+#   lockout and the run rate limit count each visitor, not "the proxy".
+#   It runs one process: that halves its memory, and the in-memory limits are
+#   then exact instead of per process.
+# - The worker runs one issue at a time; Postgres and Redis get small memory
+#   settings. Together that fits in 1 GB, with the swap file setup.sh makes
+#   for the moments the embedding model is loaded.
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: issueforge-caddy
+    restart: unless-stopped
+    networks:
+      - agent_net
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env, e.g. issueforge.centralindia.cloudapp.azure.com}
+    volumes:
+      - ./deploy/azure/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+    mem_limit: 64m
+
+  api:
+    environment:
+      FORWARDED_ALLOW_IPS: "*"
+      DASHBOARD_COOKIE_SECURE: "true"
+      PUBLIC_URL: https://${DOMAIN}
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000",
+              "--workers", "1", "--proxy-headers", "--log-level", "info"]
+
+  worker:
+    command:
+      - "celery"
+      - "-A"
+      - "workers"
+      - "worker"
+      - "--loglevel=info"
+      - "--concurrency=1"
+      - "--max-tasks-per-child=5"
+
+  postgres:
+    ports: !reset []
+    command: ["postgres", "-c", "shared_buffers=32MB", "-c", "max_connections=30",
+              "-c", "work_mem=2MB", "-c", "maintenance_work_mem=16MB"]
+
+  redis:
+    ports: !reset []
+    command: redis-server --save 60 1 --loglevel warning --maxmemory 48mb --maxmemory-policy noeviction
+
+volumes:
+  caddy_data:
+  caddy_config:

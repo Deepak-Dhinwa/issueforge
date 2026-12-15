@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}{{ slug }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="/dashboard/repos">Repositories</a> / {{ slug }}</div>
+    <h1>{{ slug.split("/", 1)[1] }}</h1>
+    <p>{{ slug }}{% if row and row.default_branch %} · pull requests go to <code>{{ row.default_branch }}</code>{% endif %}</p>
+  </div>
+  <div class="head-actions">
+    <a class="btn" href="https://github.com/{{ slug }}" target="_blank" rel="noopener">{{ m.icon("external") }}GitHub</a>
+    <a class="btn" href="/dashboard/runs?repo={{ slug | urlencode }}">{{ m.icon("runs") }}Runs</a>
+  </div>
+</div>
+
+{% if ok %}<div class="callout success" role="status" style="margin-bottom:16px">{{ m.icon("check") }}<span>{{ ok }}</span></div>{% endif %}
+{% if error %}<div class="callout danger" role="alert" style="margin-bottom:16px">{{ m.icon("alert") }}<span>{{ error }}</span></div>{% endif %}
+
+<div class="grid grid-3">
+  <section class="card">
+    <div class="card-head"><div><h2>Open issues</h2><div class="sub">Newest first. Run one to get a pull request.</div></div></div>
+    {% if issues_error %}
+      <div class="card-body"><div class="callout danger">{{ m.icon("alert") }}<span>Could not load issues from GitHub: {{ issues_error }}</span></div></div>
+    {% elif issues %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Issue</th><th>Last run</th><th></th></tr></thead>
+      <tbody>
+        {% for i in issues %}
+        {% set run = latest.get(i.number) %}
+        <tr>
+          <td><a class="row-title" href="{{ i.html_url }}" target="_blank" rel="noopener">{{ i.title or "(no title)" }}</a>
+            <div class="row-sub">#{{ i.number }}{% if i.author %} · {{ i.author }}{% endif %}{% for l in i.labels[:3] %} · {{ l }}{% endfor %}</div></td>
+          <td>{% if run %}<a href="/dashboard/runs/{{ run.id }}">{{ m.status_pill(run.status) }}</a><div class="row-sub">{{ run.started_at | ago }}</div>{% else %}<span class="muted">never</span>{% endif %}</td>
+          <td class="row-actions">
+            <form method="post" action="/dashboard/new">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="repo" value="{{ slug }}">
+              <input type="hidden" name="issue" value="{{ i.number }}">
+              <button class="btn btn-sm{% if not run %} btn-primary{% endif %}" type="submit">{{ m.icon("play") }}{{ "Run again" if run else "Run" }}</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+      <div class="empty">{{ m.icon("inbox") }}<h3>No open issues</h3><p>Open one on GitHub, then reload this page.</p></div>
+    {% endif %}
+  </section>
+
+  <aside class="stack">
+    <section class="card">
+      <div class="card-head"><h2>Automatic runs</h2></div>
+      <div class="card-body prose">
+        {% if row and row.webhook_id %}
+          <p><span class="pill success">{{ m.icon("check") }}webhook on</span></p>
+          <p>A new issue, a reopened one, or a label added to one starts a run on its own.</p>
+        {% else %}
+          <p>With a webhook, a new issue (or a label added to one) starts a run without opening this page.</p>
+        {% endif %}
+        {% if public_url and secret_set %}
+          <form method="post" action="/dashboard/repos/{{ slug }}/webhook">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="btn btn-block" type="submit">{{ m.icon("link") }}{{ "Reconnect webhook" if row and row.webhook_id else "Connect webhook" }}</button>
+          </form>
+          <p class="hint">GitHub will send issue events to <code>{{ public_url }}/webhooks/github</code>.</p>
+        {% else %}
+          <p class="hint">This needs a public address, which a laptop does not have. Once the app is on a server, set <code>PUBLIC_URL</code>{% if not secret_set %} and <code>GITHUB_WEBHOOK_SECRET</code>{% endif %} in <code>.env</code>, and a button appears here. Until then, start runs from the list.</p>
+        {% endif %}
+      </div>
+    </section>
+    {% if row %}
+    <section class="card">
+      <div class="card-head"><h2>Remove</h2></div>
+      <div class="card-body prose">
+        <p>The agents stop accepting work for this repository. Past runs stay in the history.</p>
+        <form method="post" action="/dashboard/repos/remove" onsubmit="return confirm('Remove {{ slug }}?')">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="repo" value="{{ slug }}">
+          <button class="btn btn-block btn-danger" type="submit">{{ m.icon("trash") }}Remove repository</button>
+        </form>
+      </div>
+    </section>
+    {% else %}
+    <section class="card"><div class="card-body prose"><p class="hint">This repository comes from <code>AGENT_REPO_ALLOWLIST</code> in <code>.env</code>, so it is removed there.</p></div></section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}
