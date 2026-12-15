@@ -1,11 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Run not found{% endblock %}
-{% block head %}<meta http-equiv="refresh" content="3">{% endblock %}
+{% block head %}{% if keep_trying %}<meta http-equiv="refresh" content="3;url=/dashboard/runs/{{ run_id | urlencode }}?tries={{ tries + 1 }}">{% endif %}{% endblock %}
 {% block content %}
 <div class="card"><div class="empty">
   {{ m.icon("search") }}
-  <h3>Run not found</h3>
-  <p>No run has the id <code>{{ run_id }}</code>. If you just started it, it is waiting for the worker to pick it up. This page checks again every few seconds.</p>
+  <h3>{% if keep_trying %}Waiting for the worker{% else %}Run not found{% endif %}</h3>
+  {% if keep_trying %}
+  <p>No run has the id <code>{{ run_id }}</code> yet. A run you just started appears once the worker picks it up; this page checks again every few seconds.</p>
+  {% else %}
+  <p>No run has the id <code>{{ run_id }}</code>. If you started it a minute ago, the worker may have skipped it because the same issue already has a run in progress, or the worker is not running. Check the runs list or the System page.</p>
+  {% endif %}
   <p><a class="btn" href="/dashboard/runs">Back to runs</a></p>
 </div></div>
 {% endblock %}

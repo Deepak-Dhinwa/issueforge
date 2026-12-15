@@ -8,6 +8,8 @@ stay thin and the logic is testable against SQLite.
 
 from __future__ import annotations
 
+import re
+
 import json
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -105,6 +107,27 @@ def fmt_ago(dt: datetime | None, now: datetime | None = None) -> str:
         return f"{int(secs // 3600)}h ago"
     days = int(secs // 86400)
     return f"{days}d ago" if days < 30 else dt.strftime("%d %b %Y")
+
+
+def fmt_models(model: str | None) -> str:
+    """'planner=claude-sonnet-5-5,coder=claude-haiku-5-5' -> 'Planner claude-sonnet-5-5 · Coder ...'.
+
+    A run started with one model for every role stores just that id.
+    """
+    if not model:
+        return ""
+    parts = [p.strip() for p in model.split(",") if p.strip()]
+    if not all("=" in p for p in parts):
+        return model
+    return " · ".join(f"{k.strip().capitalize()} {v.strip()}" for k, v in (p.split("=", 1) for p in parts))
+
+
+_STEP_PREFIX = re.compile(r"^\s*step\s*\d+\s*[:.)-]\s*", re.I)
+
+
+def strip_step_prefix(text: str) -> str:
+    """'Step 2: Do X' -> 'Do X' (the list numbers the steps itself)."""
+    return _STEP_PREFIX.sub("", text or "", count=1)
 
 
 def fmt_usd(v: float | None) -> str:

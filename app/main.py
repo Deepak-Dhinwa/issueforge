@@ -35,7 +35,7 @@ try:
 except ImportError:
     pass
 
-from fastapi import FastAPI, Header, HTTPException, Request, Response, Query
+from fastapi import FastAPI, Header, HTTPException, Request, Response, Query, Depends
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -148,8 +148,9 @@ def _verify_signature(body: bytes, signature: str, secret: str) -> bool:
     return hmac.compare_digest(expected, signature)
 
 
-def _require_api_token(authorization: str | None, x_agent_token: str | None) -> None:
-    """Authenticate a manual trigger, or raise 401/503.
+def _require_api_token(authorization: str | None, x_agent_token: str | None,
+                       what: str = "Manual trigger") -> None:
+    """Authenticate a manual trigger or a read of the run API, or raise 401/503.
 
     Accepts either `Authorization: Bearer <token>` or `X-Agent-Token: <token>`.
     Comparison is constant-time, same as the webhook HMAC.
@@ -160,10 +161,10 @@ def _require_api_token(authorization: str | None, x_agent_token: str | None) -> 
     accidentally expose /runs by forgetting to set a variable.
     """
     if not AGENT_API_TOKEN:
-        log.warning("POST /runs called but AGENT_API_TOKEN is not set — refusing")
+        log.warning("%s refused: AGENT_API_TOKEN is not set", what)
         raise HTTPException(
             status_code=503,
-            detail="Manual trigger is disabled: AGENT_API_TOKEN is not configured.",
+            detail=f"{what} is disabled: AGENT_API_TOKEN is not configured.",
         )
 
     presented = ""
@@ -174,6 +175,20 @@ def _require_api_token(authorization: str | None, x_agent_token: str | None) -> 
 
     if not presented or not hmac.compare_digest(presented, AGENT_API_TOKEN):
         raise HTTPException(status_code=401, detail="Invalid or missing API token")
+
+
+def require_read_token(
+    authorization: str | None = Header(None),
+    x_agent_token: str | None = Header(None),
+) -> None:
+    """Dependency for the read API (GET /runs...).
+
+    Run traces hold the code the agent read and wrote, its tool output and the
+    issue text, so reading them needs the same token as starting a run. The
+    dashboard has its own login; this covers the JSON API, which a reverse
+    proxy in front of the api would otherwise expose to anyone.
+    """
+    _require_api_token(authorization, x_agent_token, what="The run API")
 
 
 def _check_repo_allowed(repo: str) -> None:
@@ -448,7 +463,7 @@ async def manual_trigger(
 # Read API (backed by PostgreSQL)
 # ═════════════════════════════════════════════════════════════════════════════
 
-@app.get("/runs")
+@app.get("/runs", dependencies=[Depends(require_read_token)])
 async def list_runs(
     status: str | None = Query(None, description="Filter by run status"),
     repo: str | None = Query(None, description="Filter by repository name (owner/repo)"),
@@ -498,7 +513,7 @@ async def list_runs(
         }
 
 
-@app.get("/runs/{run_id}")
+@app.get("/runs/{run_id}", dependencies=[Depends(require_read_token)])
 async def get_run(run_id: str):
     """Fetch the status and result of a run.
 
@@ -558,7 +573,7 @@ async def get_run(run_id: str):
     return {"run_id": run_id, "status": result.state.lower()}
 
 
-@app.get("/runs/{run_id}/steps")
+@app.get("/runs/{run_id}/steps", dependencies=[Depends(require_read_token)])
 async def get_run_steps(run_id: str, agent: str | None = None):
     """Fetch the ordered step-by-step trace of a run from PostgreSQL.
 
@@ -963,6 +978,13 @@ def _selftest() -> int:
             )
             session.add(db_step)
             session.commit()
+
+        # The read API needs the token: run traces hold repository code.
+        check("GET /runs without a token is 401", client.get("/runs").status_code == 401)
+        check("GET /runs/{id} without a token is 401", client.get(f"/runs/{run_uuid}").status_code == 401)
+        check("GET /runs/{id}/steps with a wrong token is 401",
+              client.get(f"/runs/{run_uuid}/steps", headers={"Authorization": "Bearer nope"}).status_code == 401)
+        client.headers["Authorization"] = f"Bearer {api_token}"
 
         # GET /runs
         r = client.get("/runs")

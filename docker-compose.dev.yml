@@ -13,17 +13,22 @@
 #   Point it only at repositories you trust.
 # - Postgres and Redis publish no host ports: nothing on the host needs them,
 #   and Windows often reserves 5432/6379 (Hyper-V excluded port ranges).
-# - The api mounts ./app read-only, so dashboard templates and CSS update on
-#   refresh (Python changes still need: docker compose restart api).
-# - The worker mounts the agent code read-only, so it always runs what is in
-#   this checkout: after a change, `docker compose restart worker` is enough.
-#   (Without this the worker ran the code baked into its image until a
-#   rebuild, and a price-table fix silently did not apply.) Dependency
-#   changes still need --build.
+# - The api, worker and migrate services mount the code read-only, so they
+#   always run what is in this checkout. Templates and CSS update on refresh;
+#   after a Python change, `docker compose restart api worker`. (Without the
+#   mounts they ran the code baked into the image until a rebuild, and a
+#   price-table fix silently did not apply.) Dependency changes still need
+#   --build.
 services:
   api:
     volumes:
       - ./app:/app/app:ro
+      - ./agent:/app/agent:ro
+      - ./workers:/app/workers:ro
+      - ./db:/app/db:ro
+  migrate:
+    volumes:
+      - ./db:/app/db:ro
   postgres:
     ports: !reset []
   redis:

@@ -11,12 +11,12 @@
     </div>
     <div class="run-meta">
       <span>{{ m.icon("branch") }}<code>{{ run.branch or "–" }}</code></span>
-      <span>{{ m.icon("cpu") }}{{ run.provider or "–" }}{% if run.model %} · {{ run.model }}{% endif %}</span>
+      <span>{{ m.icon("cpu") }}{{ run.provider or "–" }}{% if run.model %} · {{ run.model | models }}{% endif %}</span>
       <span title="{{ run.started_at }}">{{ m.icon("clock") }}started {{ run.started_at | ago }} · {{ duration | duration }}</span>
       <span>{{ m.icon("coins") }}{{ run.cost_usd | usd }} · {{ (run.input_tokens + run.output_tokens) | tokens }} tokens · {{ run.steps_used }} model calls</span>
     </div>
   </div>
-  <div style="display:flex; gap:8px">
+  <div class="head-actions">
     <a class="btn" href="https://github.com/{{ run.repo }}/issues/{{ run.issue_number }}" target="_blank" rel="noopener noreferrer">{{ m.icon("external") }}Issue</a>
     {% if run.pr_url and run.pr_url.startswith("https://") %}<a class="btn btn-primary" href="{{ run.pr_url }}" target="_blank" rel="noopener noreferrer">{{ m.icon("pr") }}Pull request #{{ run.pr_number }}</a>{% endif %}
   </div>
@@ -49,7 +49,7 @@
           {% if plan.understanding %}<div class="section-label">Understanding</div><div class="prose"><p>{{ plan.understanding }}</p></div>{% endif %}
           {% if plan.root_cause_hypothesis %}<div class="section-label">Root cause</div><div class="prose"><p>{{ plan.root_cause_hypothesis }}</p></div>{% endif %}
           {% if plan.files_to_touch %}<div class="section-label">Files</div><div class="files">{% for f in plan.files_to_touch %}<code>{{ f }}</code>{% endfor %}</div>{% endif %}
-          {% if plan.plan_steps %}<div class="section-label">Steps</div><ol class="plan">{% for s in plan.plan_steps %}<li>{{ s }}</li>{% endfor %}</ol>{% endif %}
+          {% if plan.plan_steps %}<div class="section-label">Steps</div><ol class="plan">{% for s in plan.plan_steps %}<li>{{ s | step_text }}</li>{% endfor %}</ol>{% endif %}
           {% if plan.test_strategy %}<div class="section-label">Test strategy</div><div class="prose"><p>{{ plan.test_strategy }}</p></div>{% endif %}
           {% if plan.risk_notes %}<div class="section-label">Risks</div><div class="prose"><p>{{ plan.risk_notes }}</p></div>{% endif %}
         {% elif live %}

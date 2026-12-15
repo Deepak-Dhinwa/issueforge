@@ -33,6 +33,7 @@ from app.dashboard import auth, data
 log = logging.getLogger("app.dashboard")
 
 HERE = Path(__file__).resolve().parent
+NOT_FOUND_TRIES = 20          # x 3 s: how long a missing run's page keeps checking
 templates = Jinja2Templates(directory=str(HERE / "templates"))
 env = templates.env
 env.filters.update({
@@ -42,7 +43,17 @@ env.filters.update({
     "duration": data.fmt_duration,
     "status_label": data.status_label,
     "status_tone": data.status_tone,
+    "models": data.fmt_models,
+    "step_text": data.strip_step_prefix,
 })
+
+
+def _usd_setting(raw: str) -> str:
+    """'1.0' -> '$1.00'; anything unparseable is shown as it is."""
+    try:
+        return f"${float(raw):,.2f}"
+    except ValueError:
+        return raw
 
 
 def _asset_version() -> str:
@@ -189,7 +200,7 @@ async def runs_page(request: Request, session: str = Depends(require_session), s
 
 @router.get("/runs/{run_id}")
 async def run_page(request: Request, run_id: str, session: str = Depends(require_session),
-                   partial: int = 0):
+                   partial: int = 0, tries: int = 0):
     from db.models import Run, RunStep
     try:
         rid = uuid.UUID(run_id)
@@ -198,7 +209,13 @@ async def run_page(request: Request, run_id: str, session: str = Depends(require
     with _get_session() as db:
         run = db.get(Run, rid)
         if run is None:
-            return _render(request, "not_found.html", {"nav": "runs", "run_id": run_id},
+            # A just-started run has no row until the worker picks it up, so
+            # the page checks again, but only for about a minute: a run the
+            # worker skipped (a duplicate of an active run) never gets one.
+            tries = max(0, min(tries, NOT_FOUND_TRIES))
+            return _render(request, "not_found.html",
+                           {"nav": "runs", "run_id": run_id, "tries": tries,
+                            "keep_trying": tries < NOT_FOUND_TRIES},
                            session, status_code=404)
         steps = db.query(RunStep).filter_by(run_id=rid).order_by(RunStep.n.asc()).all()
         views = data.step_views(steps)
@@ -303,7 +320,7 @@ async def system_page(request: Request, session: str = Depends(require_session))
         "Webhook secret": bool(os.getenv("GITHUB_WEBHOOK_SECRET")),
     }
     limits = [
-        ("Spend per run", f"${os.getenv('MAX_USD', '5.0')}"),
+        ("Spend per run", _usd_setting(os.getenv("MAX_USD", "5.0"))),
         ("Tokens per run", os.getenv("MAX_TOTAL_TOKENS", "500000")),
         ("Model calls per run", os.getenv("MAX_STEPS", "30")),
         ("Time per run", data.fmt_duration(float(os.getenv("MAX_WALLCLOCK_S", "1800") or 1800))),

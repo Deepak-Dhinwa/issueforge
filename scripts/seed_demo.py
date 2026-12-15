@@ -10,6 +10,9 @@ Under docker compose (the api image has no scripts/ folder, so pipe it in):
 
 Locally, with DATABASE_URL set:
     python scripts/seed_demo.py [--clear]
+
+One demo run is left "running" on purpose, to show the live view. It never
+finishes, so the overview keeps refreshing until you --clear the demo runs.
 """
 
 from __future__ import annotations

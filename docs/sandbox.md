@@ -203,7 +203,7 @@ Two checks keep the repository's code away from a reachable daemon:
 
 Isolating the socket is an open question, listed with the open questions under *What's next* in the [README](../README.md#whats-next). The options:
 
-- **A socket proxy** that passes only the commands `agent/sandbox.py` issues: `docker version`, `run`, `exec`, `pause`, `unpause`, `kill` and `rm`. Allowing commands is not enough on its own, because `run` also accepts `--privileged` and any host mount: the proxy has to hold `run` to the options `Sandbox._run_args()` uses, with the bind mount under `WORKSPACE_ROOT`, and limit the other commands to the sandbox's own `aswe-sbx-*` containers.
+- **A socket proxy** that passes only the commands `agent/sandbox.py` issues: `docker version`, `run`, `exec`, `pause`, `unpause`, `kill` and `rm`. Allowing commands is not enough on its own, because `run` also accepts `--privileged` and any host mount: the proxy has to hold `run` to the options `Sandbox._run_args()` uses, with the bind mount under `WORKSPACE_ROOT`, and limit the other commands to the sandbox's own `issueforge-sbx-*` containers.
 - **A rootless Docker daemon**, which runs the daemon and its containers as an unprivileged user, so the socket no longer grants root on the host.
 - **Per-run Kubernetes Jobs**, which start each run's container through the Kubernetes API, so the worker needs no Docker socket at all. `agent/sandbox.py` drives the `docker` CLI, so this needs a second backend.
 
@@ -255,7 +255,7 @@ Sandbox(
 )
 ```
 
-The constructor validates that `workspace` is a directory (raises `SandboxError` otherwise) and generates a unique container name `aswe-sbx-<hex>`. It does **not** touch Docker yet — no container exists until `start()`. `runner` replaces `subprocess.run` for every docker (and `chmod`) command, which is always handed `env=_docker_env()`; it lets tests drive the whole lifecycle without a daemon (`tests/test_exec_boundary.py`).
+The constructor validates that `workspace` is a directory (raises `SandboxError` otherwise) and generates a unique container name `issueforge-sbx-<hex>`. It does **not** touch Docker yet — no container exists until `start()`. `runner` replaces `subprocess.run` for every docker (and `chmod`) command, which is always handed `env=_docker_env()`; it lets tests drive the whole lifecycle without a daemon (`tests/test_exec_boundary.py`).
 
 **Attributes:** `workspace`, `image`, `cpus`, `memory`, `pids_limit`, `timeout_s`, `user`, `tmpfs_size`, `docker_bin`, `name` (container name), `container_id` (`None` until started).
 
@@ -317,7 +317,7 @@ It cleans up the container and temp workspace on exit (including on failure). In
 
 ```bash
 docker compose exec -e TMPDIR=/var/agent/workspaces worker python -m agent.sandbox
-docker ps -a --filter name=aswe-sbx      # on the host, afterwards: nothing left
+docker ps -a --filter name=issueforge-sbx      # on the host, afterwards: nothing left
 ```
 
 ---

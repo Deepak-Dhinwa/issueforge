@@ -29,9 +29,9 @@ provider is a self-contained adapter selected at runtime by config.
 | Variable | Meaning | Example |
 |---|---|---|
 | `LLM_PROVIDER` | which adapter to load | `anthropic` \| `gemini` |
-| `LLM_MODEL` | model id (provider-specific); empty = the provider's default | `claude-opus-4-8` / `gemini-3.5-flash` |
+| `LLM_MODEL` | model id (provider-specific); empty = the provider's default | `claude-opus-5-5` / `gemini-3.5-flash` |
 | `PLANNER_PROVIDER` / `PLANNER_MODEL`, `CODER_PROVIDER` / `CODER_MODEL`, `REVIEWER_PROVIDER` / `REVIEWER_MODEL` | per-role override; empty = use `LLM_*` | `CODER_MODEL=gemini-3.5-flash-lite` |
-| `LLM_FALLBACK_MODEL` | model to retry on when the configured one fails; used only by roles on the provider it belongs to | built-in: `claude-opus-4-8` / `gemini-2.5-flash` |
+| `LLM_FALLBACK_MODEL` | model to retry on when the configured one fails; used only by roles on the provider it belongs to | built-in: `claude-sonnet-5` / `gemini-2.5-flash` |
 | `LLM_EFFORT` | reasoning effort (Claude; default `high`) | `low`\|`medium`\|`high`\|`xhigh`\|`max` |
 | `ANTHROPIC_API_KEY` | Claude credential | — |
 | `GEMINI_API_KEY` | Gemini credential (`GOOGLE_API_KEY` also works, but docker-compose passes only `GEMINI_API_KEY`) | — |
@@ -48,7 +48,7 @@ variables except `GOOGLE_API_KEY` to the containers; see
 [deployment.md](deployment.md) §4.1.
 
 Built-in defaults live in `agent/providers/__init__.py`: provider `anthropic`
-(`DEFAULT_PROVIDER`), model `claude-opus-4-8` for Anthropic and
+(`DEFAULT_PROVIDER`), model `claude-opus-5-5` for Anthropic and
 `gemini-3.5-flash` for Gemini (`DEFAULT_MODELS`). `.env.example` ships with
 `LLM_PROVIDER=gemini` and `LLM_MODEL=gemini-3.5-flash`; `docker-compose.yml`
 defaults `LLM_PROVIDER` to `gemini` and passes a missing `LLM_MODEL` as empty,
@@ -69,7 +69,7 @@ silently falling back to a default.
 (`claude-*` is Anthropic's; `gemini-*`, `gemma-*` and `models/*` are
 Gemini's), a role on the other provider ignores it, logs a warning such as
 `LLM_MODEL='gemini-3.5-flash' is a model for gemini, but the provider is
-anthropic: ignoring it and using 'claude-opus-4-8' instead`, and uses its own
+anthropic: ignoring it and using 'claude-opus-5-5' instead`, and uses its own
 provider's `DEFAULT_MODELS` entry, or `FALLBACK_MODELS` entry for the fallback
 (`_global_model`). An id that matches none of these prefixes is passed
 through, and the provider's API decides. Switching `LLM_PROVIDER` alone
@@ -171,11 +171,10 @@ does to the run: [how-it-works.md](how-it-works.md#4-cost-control).
 **Fallback.** A configured model can be reachable but unusable: overloaded, or
 producing output the caller cannot parse. `get_fallback_for_role(role)` returns
 the same provider on a stable model (`LLM_FALLBACK_MODEL` when it belongs to
-that provider, else `FALLBACK_MODELS`: `claude-opus-4-8` /
+that provider, else `FALLBACK_MODELS`: `claude-sonnet-5` /
 `gemini-2.5-flash`), or `None` when that is the model the role is configured
-with. That is the case on Anthropic's built-in defaults, where `DEFAULT_MODELS`
-and `FALLBACK_MODELS` both name `claude-opus-4-8`: a role on that model has no
-fallback unless `LLM_FALLBACK_MODEL` names another Anthropic model. The Coder
+with: a role configured with `claude-sonnet-5` has no fallback unless
+`LLM_FALLBACK_MODEL` names another Anthropic model. The Coder
 switches once on a `ProviderError` and keeps its conversation; the Planner and
 Reviewer repeat their attempt once on the fallback model when the configured
 model yields no usable plan or review, budget permitting. Only an agent that
@@ -188,7 +187,7 @@ message history is in the vendor's native format.
 ### Provider notes
 
 **Anthropic (default, concrete).**
-- SDK: `anthropic`; default model `claude-opus-4-8`; **manual agentic loop**
+- SDK: `anthropic`; default model `claude-opus-5-5`; **manual agentic loop**
   (not the auto tool-runner) so we keep budget caps and step logging.
 - `client.messages.create(model=..., max_tokens=..., system=..., tools=...,
   messages=..., thinking={"type": "adaptive"},

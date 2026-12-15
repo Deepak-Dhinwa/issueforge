@@ -363,3 +363,41 @@ def test_formatting_helpers():
     assert data.status_tone("no_changes") == "neutral"
     assert data.status_label("provider_error") == "AI provider error"
     assert data.status_label("brand_new_status") == "Brand new status"
+
+
+# ── review fixes ─────────────────────────────────────────────────────────────
+
+def test_missing_run_page_stops_refreshing(dash):
+    _login(dash)
+    rid = uuid.uuid4()
+    r = dash.get(f"/dashboard/runs/{rid}")
+    assert r.status_code == 404
+    assert 'http-equiv="refresh"' in r.text and f"tries=1" in r.text
+    r = dash.get(f"/dashboard/runs/{rid}?tries=20")
+    assert r.status_code == 404
+    assert 'http-equiv="refresh"' not in r.text
+    assert "skipped" in r.text
+
+
+def test_read_api_requires_the_token(dash, monkeypatch):
+    import app.main as am
+    rid = _add_run()
+    monkeypatch.setattr(am, "AGENT_API_TOKEN", "")
+    assert dash.get("/runs").status_code == 503            # unset: closed, not open
+    monkeypatch.setattr(am, "AGENT_API_TOKEN", "read-token-123")
+    for path in ("/runs", f"/runs/{rid}", f"/runs/{rid}/steps"):
+        assert dash.get(path).status_code == 401, path
+        assert dash.get(path, headers={"Authorization": "Bearer wrong"}).status_code == 401, path
+        assert dash.get(path, headers={"Authorization": "Bearer read-token-123"}).status_code == 200, path
+        assert dash.get(path, headers={"X-Agent-Token": "read-token-123"}).status_code == 200, path
+
+
+def test_run_page_formats_models_and_plan_steps():
+    from app.dashboard import data
+    assert data.fmt_models("planner=claude-sonnet-5-5,coder=claude-haiku-5-5,reviewer=claude-sonnet-5-5") == \
+        "Planner claude-sonnet-5-5 · Coder claude-haiku-5-5 · Reviewer claude-sonnet-5-5"
+    assert data.fmt_models("gemini-3.5-flash") == "gemini-3.5-flash"
+    assert data.fmt_models(None) == ""
+    assert data.strip_step_prefix("Step 1: In orders.py, fix it") == "In orders.py, fix it"
+    assert data.strip_step_prefix("step 12) run tests") == "run tests"
+    assert data.strip_step_prefix("Add a test") == "Add a test"

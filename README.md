@@ -246,7 +246,7 @@ sequenceDiagram
 **1. Configure**
 
 ```bash
-git clone https://github.com/<you>/issueforge.git
+git clone https://github.com/Deepak-Dhinwa/issueforge.git
 cd issueforge
 cp .env.example .env        # then fill it in
 ```
@@ -289,6 +289,8 @@ ports and mounts `app/` so dashboard edits show on refresh:
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d
 ```
 
+The override needs Docker Compose 2.24 or newer (`docker compose version`).
+
 **3. Connect GitHub**
 
 ```bash
@@ -328,6 +330,13 @@ docker exec -i issueforge-api python - < scripts/seed_demo.py
 docker exec -i issueforge-api python - --clear < scripts/seed_demo.py
 ```
 
+In PowerShell, where `<` does not redirect:
+
+```powershell
+Get-Content scripts/seed_demo.py | docker exec -i issueforge-api python -
+Get-Content scripts/seed_demo.py | docker exec -i issueforge-api python - --clear
+```
+
 <details>
 <summary><b>Trigger a run without webhooks</b></summary>
 
@@ -350,9 +359,11 @@ refused with `400`. `ALLOW_UNSANDBOXED_RUNS=true` lifts both refusals.
 
 ```bash
 docker compose logs -f worker              # live, stage by stage
-curl localhost:8000/runs                   # recent runs
-curl localhost:8000/runs/<run_id>          # status, PR link, cost
-curl localhost:8000/runs/<run_id>/steps    # every plan, tool call and review
+# The read API needs AGENT_API_TOKEN too: run traces contain repository code.
+H="Authorization: Bearer $AGENT_API_TOKEN"
+curl -H "$H" localhost:8000/runs                   # recent runs
+curl -H "$H" localhost:8000/runs/<run_id>          # status, PR link, cost
+curl -H "$H" localhost:8000/runs/<run_id>/steps    # every plan, tool call and review
 ```
 </details>
 
@@ -478,7 +489,7 @@ pyproject.toml  package metadata and pytest config ("pip install -e ." installs
 
 ```bash
 pip install -r requirements.txt
-python -m pytest tests/ -q        # about 700 tests, no API key needed
+python -m pytest tests/ -q        # about 760 tests, no API key needed
 ```
 
 The tree-sitter grammars for languages other than Python (pinned in

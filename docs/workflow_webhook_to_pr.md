@@ -179,7 +179,7 @@ sequenceDiagram
    - `_branch_tip` then records the commit the branch points at (`base_head`) before any repository code runs; Stage 8 checks the branch against it. A failure of either ends the run as `github_error`.
 4. `docker_available()` and `Sandbox(workspace).start()` (`agent/sandbox.py`, `run_issue` step 3b)
    - Only when `use_sandbox` is true. The sandbox starts here, before anything executes the repository's code, so every test run of the run (the baseline in Stage 3b, the Coder's `run_tests`, the verification runs) happens in this one container. Nothing falls back to the host: with no reachable daemon, or a container that fails to start, the run ends as `sandbox_error` before any test run or model call.
-   - The throwaway container (`aswe-sbx-{id}`) is started with these flags:
+   - The throwaway container (`issueforge-sbx-{id}`) is started with these flags:
      - `--network none`: no network at all, so nothing can be sent anywhere.
      - `--read-only`, with a small writable `--tmpfs /tmp`: the root filesystem cannot be changed.
      - `-v {workspace}:/work:rw`: the workspace, mounted writable, is the only host directory in the container.
@@ -258,7 +258,7 @@ sequenceDiagram
    - Host inspection/edit tools: `retrieve_context` (semantic search), `search_code` (regex search across every file type, for exact identifiers, stack-trace strings, config and non-Python files), `read_file`, `edit_file`, `list_dir`. Every path is confined to the workspace, and anything at or under a `.git` directory (nested, in any letter case, or reached through a symlink) is refused, because host-side git acts on what a repository's config names. `read_file`, `edit_file` and `search_code` also check the file they actually opened, so a file swapped for a symlink after the check is not followed: the tools refuse it, and `search_code` skips it. Details: [loop.md](loop.md).
    - After each edit, `edit_file` re-indexes the touched file (`retrieval.index_file`, best-effort), so semantic search reflects the working tree rather than the clone-time snapshot.
    - Test execution, `run_tests`:
-     - Sandboxed: `sandbox.run_tests(target)` (`agent/sandbox.py`) runs `docker exec aswe-sbx-XXX timeout --signal=KILL 300s sh -lc "python -m pytest -q <target>"` (the limit is `SANDBOX_TIMEOUT_S`), unpausing the container for the command and pausing it again afterwards. `ExecResult.format()` formats the exit code and stdout/stderr (tail-clipped to 16,000 chars) for the LLM.
+     - Sandboxed: `sandbox.run_tests(target)` (`agent/sandbox.py`) runs `docker exec issueforge-sbx-XXX timeout --signal=KILL 300s sh -lc "python -m pytest -q <target>"` (the limit is `SANDBOX_TIMEOUT_S`), unpausing the container for the command and pausing it again afterwards. `ExecResult.format()` formats the exit code and stdout/stderr (tail-clipped to 16,000 chars) for the LLM.
      - Host-side, when the sandbox is off: `python -m pytest -q [target]` through the same runner as the baseline (Stage 3b), with a 300 s timeout.
 4. `_persist_step(session, run_id, step_n, step_data, "coder")` (`workers/tasks.py`)
    - Saves each ReAct step to `run_steps`, one row per step, once the Coder run returns; the loop keeps its steps in memory until then.
@@ -351,7 +351,7 @@ Every round follows the same order: the verification run (Stage 6b), then the sa
 1. `client.comment_on_issue(repo, issue_number, comment_body)` (`agent/github.py`, step 11)
    - With a PR, posts "🤖 Pull request opened: <url>", or "🤖 Pull request updated: <url>" when a re-run adopted the PR an earlier run opened, with total steps, tokens and USD cost. Without a PR it posts the `no_changes` note, or the final status and reason. The totals come from the shared budget, so they cover all three agents. Runs that end earlier return before this step and post no final comment: a failed issue fetch, clone or branch, a `sandbox_error` (start or freeze), an exception from the Coder, a failed submit, or an unexpected error. A `repo_not_allowed` run comments nothing at all, and a `sandbox_required` run only its own notice (Stage 2).
 2. `sandbox.close()` (`agent/sandbox.py`, step 12)
-   - Issues `docker rm -f aswe-sbx-XXX` to force-remove the container, paused or not, and release host resources.
+   - Issues `docker rm -f issueforge-sbx-XXX` to force-remove the container, paused or not, and release host resources.
 3. `retrieval.drop_repo(str(workspace))` (`agent/retrieval.py`)
    - Deletes this run's chunks from the in-memory vector store, so a long-lived worker does not accumulate every run's index.
 4. `shutil.rmtree(workspace.parent)` (`workers/tasks.py`)

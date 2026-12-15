@@ -226,7 +226,7 @@ class Sandbox:
         # itself. Injectable so the lifecycle can be tested without a daemon.
         self._runner = runner
 
-        self.name = "aswe-sbx-" + uuid.uuid4().hex[:12]
+        self.name = "issueforge-sbx-" + uuid.uuid4().hex[:12]
         self.container_id: str | None = None
         self._has_timeout = False   # whether coreutils `timeout` exists in image
         self._was_started = False   # allows auto-restart after a timeout kill
@@ -517,7 +517,7 @@ class Sandbox:
         self._thaw()
         if self.container_id is None and self._was_started:
             log.warning("sandbox %s was killed — starting a fresh container", self.name)
-            self.name = "aswe-sbx-" + uuid.uuid4().hex[:12]   # old name may still be releasing
+            self.name = "issueforge-sbx-" + uuid.uuid4().hex[:12]   # old name may still be releasing
             self.start()
         try:
             return self._exec_raw(shell_cmd, timeout_s if timeout_s is not None else self.timeout_s)

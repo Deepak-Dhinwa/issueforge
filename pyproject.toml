@@ -16,7 +16,7 @@ authors = [{ name = "IssueForge contributors" }]
 dynamic = ["dependencies"]
 
 [project.urls]
-Repository = "https://github.com/<you>/issueforge"
+Repository = "https://github.com/Deepak-Dhinwa/issueforge"
 
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements.txt"] }

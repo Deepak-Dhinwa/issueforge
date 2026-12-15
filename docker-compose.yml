@@ -26,8 +26,6 @@
 #   # 5. Tear down AND wipe all data (fresh start):
 #   docker-compose down -v
 
-version: "3.9"
-
 # ── Shared environment ────────────────────────────────────────────────────────
 # These variables are injected into every service that uses x-agent-env.
 # Docker Compose reads your .env file automatically from the project root, but

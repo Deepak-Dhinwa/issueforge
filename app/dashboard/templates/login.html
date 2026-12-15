@@ -3,8 +3,9 @@
 {% block body %}
 <div class="solo">
   <div class="card solo-card">
-    <div class="brand">{{ m.logo() }}<span class="brand-name">Issue<span>Forge</span></span></div>
-    <p class="tagline">Issues in, pull requests out.</p>
+    <div class="brand">{{ m.logo() }}<span class="brand-name">IssueForge</span></div>
+    <p class="tagline">Issues in.<br>Pull requests out.</p>
+    <p class="tagline-sub">Sign in to watch the agents work.</p>
     {% if error %}<div class="callout danger" role="alert" style="margin-bottom:16px">{{ m.icon("alert") }}<span>{{ error }}</span></div>{% endif %}
     <form method="post" action="/dashboard/login">
       <input type="hidden" name="next" value="{{ next }}">

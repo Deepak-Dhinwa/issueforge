@@ -14,27 +14,29 @@
 </head>
 <body>
 {% block body %}
-<div class="shell">
-  <aside class="sidebar">
-    <a class="brand" href="/dashboard">{{ m.logo() }}<span class="brand-name">Issue<span>Forge</span></span></a>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="/dashboard">{{ m.logo() }}<span class="brand-name">IssueForge</span></a>
     <nav class="nav" aria-label="Main">
       <a href="/dashboard" {% if nav == "overview" %}aria-current="page"{% endif %}>{{ m.icon("overview") }}<span>Overview</span></a>
       <a href="/dashboard/runs" {% if nav == "runs" %}aria-current="page"{% endif %}>{{ m.icon("runs") }}<span>Runs</span></a>
       <a href="/dashboard/new" {% if nav == "new" %}aria-current="page"{% endif %}>{{ m.icon("plus") }}<span>New run</span></a>
       <a href="/dashboard/system" {% if nav == "system" %}aria-current="page"{% endif %}>{{ m.icon("system") }}<span>System</span></a>
     </nav>
-    <div class="sidebar-foot">
-      <button type="button" class="linkish" data-theme-toggle>{{ m.icon("theme") }}<span>Toggle theme</span></button>
+    <div class="top-actions">
+      <button type="button" class="icon-btn" data-theme-toggle title="Toggle light / dark" aria-label="Toggle light or dark theme">{{ m.icon("theme") }}</button>
       <form method="post" action="/dashboard/logout">
-        <button type="submit" class="linkish">{{ m.icon("logout") }}<span>Sign out</span></button>
+        <button type="submit" class="icon-btn" title="Sign out" aria-label="Sign out">{{ m.icon("logout") }}</button>
       </form>
-      <div class="version">IssueForge v{{ version }}</div>
     </div>
-  </aside>
-  <main class="main">
-    {% block content %}{% endblock %}
-  </main>
-</div>
+  </div>
+</header>
+<main class="main wrap">
+  {% block content %}{% endblock %}
+</main>
+<footer class="foot">
+  <div class="wrap"><span>IssueForge v{{ version }}</span><span>Issues in · pull requests out</span></div>
+</footer>
 {% endblock %}
 <script src="/dashboard/static/app.js?v={{ asset_v() }}" defer></script>
 </body>

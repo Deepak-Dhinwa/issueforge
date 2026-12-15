@@ -1,5 +1,11 @@
 import os
 import sys
+from pathlib import Path
+
+# Run as `python scripts/smoke_provider.py` from the repository root: Python
+# puts scripts/ first on sys.path, so add the root for `import agent`.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 from dotenv import load_dotenv
 
 # Load the .env file from the current directory

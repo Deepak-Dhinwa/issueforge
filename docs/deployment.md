@@ -1,11 +1,14 @@
 # Deployment — Azure VM
 
+> **Inherited document.** This is the deployment record of the upstream
+> project, Auto-SWE Agent, with names changed. The region, VM size, times and
+> war stories describe that deployment, not an IssueForge one. It is kept
+> because the steps and lessons apply as they are; an IssueForge-specific
+> version replaces it when IssueForge is deployed. Read `<region>`,
+> `issueforge-vm` and the times below as examples to adapt.
+
 How this system is deployed, why it ended up this shape, what went wrong getting
 there, and how to change it afterwards.
-
-Written 2026-08-03, from the actual deployment rather than from a plan.
-Updated 2026-12 for the compose, image and sandbox changes made since
-(§2, §4, §6.4–6.5, §7, §8).
 
 ---
 
@@ -15,10 +18,10 @@ Updated 2026-12 for the compose, image and sandbox changes made since
 |---|---|
 | **URL** | `https://issueforge.<region>.cloudapp.azure.com` |
 | **Host** | Azure VM `issueforge-vm`, Standard **B2pls_v2** — 2 vCPU, 4 GB, **arm64** |
-| **Region** | Central India |
+| **Region** | `<region>` (upstream used Central India) |
 | **OS** | Ubuntu Server 24.04 LTS (arm64), Docker 29.7.1 |
 | **Cost** | ~$16/mo VM + ~$5/mo disk, less whatever auto-shutdown saves |
-| **Auto-shutdown** | 11:59 PM IST daily |
+| **Auto-shutdown** | daily, at a time of your choosing (upstream: 11:59 PM IST) |
 
 Five containers, from `docker-compose.yml` plus a VM-only
 `docker-compose.override.yml`:
@@ -419,8 +422,8 @@ it without the sandbox: recreate it (§2).
 docker compose ps                       # status
 docker compose logs -f worker           # watch a run
 curl https://.../readyz                 # from anywhere
-curl https://.../runs                   # run history
-curl https://.../runs/<id>/steps        # full trace incl. tool calls
+curl -H "Authorization: Bearer $AGENT_API_TOKEN" https://.../runs            # run history
+curl -H "Authorization: Bearer $AGENT_API_TOKEN" https://.../runs/<id>/steps # full trace incl. tool calls
 ```
 
 **Auto-shutdown at 11:59 PM IST** stops the VM. The webhook is dead until you
@@ -595,7 +598,7 @@ prints `False` with the sandbox off, so runs go ahead, and `True` once
 
 ```bash
 docker compose exec -e TMPDIR=/var/agent/workspaces worker python -m agent.sandbox
-docker ps -a --filter name=aswe-sbx
+docker ps -a --filter name=issueforge-sbx
 ```
 
 The self-test prints ✓ for the network, root FS, workspace, user, timeout and
@@ -629,7 +632,7 @@ straight on the queue:
 
 ```bash
 docker exec issueforge-worker celery -A workers call workers.run_issue --args '["owner/not-allowed", 1]'
-curl -s 'localhost:8000/runs?status=repo_not_allowed&limit=1'
+curl -s -H "Authorization: Bearer $AGENT_API_TOKEN" 'localhost:8000/runs?status=repo_not_allowed&limit=1'
 ```
 
 The run is recorded as `repo_not_allowed`, with nothing cloned, no comment on
