@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Dashboard disabled{% endblock %}
+{% block body %}
+<div class="solo">
+  <div class="card solo-card">
+    <div class="brand">{{ m.logo() }}<span class="brand-name">Issue<span>Forge</span></span></div>
+    <p class="tagline">The dashboard is turned off.</p>
+    <div class="callout neutral">{{ m.icon("info") }}
+      <span>Set <code>DASHBOARD_PASSWORD</code> (or <code>AGENT_API_TOKEN</code>) in <code>.env</code> and restart the api to turn it on. It stays off without a password because run traces contain code from your repositories.</span>
+    </div>
+  </div>
+</div>
+{% endblock %}

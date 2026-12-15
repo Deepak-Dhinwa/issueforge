@@ -4,14 +4,25 @@
 #
 #   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d
 #
-# What it changes, for the worker only:
+# What it changes:
 # - Workspaces live in a Docker named volume instead of a same-path host bind
 #   mount. The volume takes its ownership (appuser, uid 1001) from the image,
 #   so clones work without any host setup.
 # - No Docker socket. The sandbox stays off (USE_SANDBOX=false): the worker
 #   cannot reach a Docker daemon, so runs are allowed without the sandbox.
 #   Point it only at repositories you trust.
+# - Postgres and Redis publish no host ports: nothing on the host needs them,
+#   and Windows often reserves 5432/6379 (Hyper-V excluded port ranges).
+# - The api mounts ./app read-only, so dashboard templates and CSS update on
+#   refresh (Python changes still need: docker compose restart api).
 services:
+  api:
+    volumes:
+      - ./app:/app/app:ro
+  postgres:
+    ports: !reset []
+  redis:
+    ports: !reset []
   worker:
     volumes: !override
       - workspaces:/var/agent/workspaces

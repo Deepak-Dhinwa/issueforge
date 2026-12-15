@@ -1,0 +1,140 @@
+{% import "_macros.html" as m %}
+<div data-live-region data-live="{{ 'true' if live else 'false' }}" data-interval="5000">
+
+<div class="stats">
+  <div class="card stat">
+    <div class="stat-label">{{ m.icon("runs") }} Runs</div>
+    <div class="stat-value">{{ ov.total_runs }}</div>
+    <div class="stat-note">{% if ov.active_runs %}<span class="live-dot">{{ ov.active_runs }} running now</span>{% else %}none running{% endif %}</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">{{ m.icon("pr") }} Pull requests</div>
+    <div class="stat-value">{{ ov.prs_opened }}</div>
+    <div class="stat-note">{% if ov.success_rate is not none %}{{ (ov.success_rate * 100) | round | int }}% of finished runs{% else %}no finished runs yet{% endif %}</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">{{ m.icon("coins") }} Total spend</div>
+    <div class="stat-value">{{ ov.total_cost | usd }}</div>
+    <div class="stat-note">{% if ov.cost_per_pr is not none %}{{ ov.cost_per_pr | usd }} per PR{% else %}{{ ov.total_tokens | tokens }} tokens{% endif %}</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">{{ m.icon("clock") }} Median run time</div>
+    <div class="stat-value">{{ ov.median_duration_s | duration }}</div>
+    <div class="stat-note">{{ ov.total_tokens | tokens }} tokens in all</div>
+  </div>
+</div>
+
+<div class="grid grid-3" style="margin-bottom:16px">
+  <section class="card">
+    <div class="card-head">
+      <div><h2>Activity</h2><div class="sub">Runs per day, last {{ ov.days | length }} days (UTC)</div></div>
+      <div class="legend" aria-hidden="true"><span><i style="background:var(--series-2)"></i>PR opened</span><span><i style="background:var(--series-1)"></i>Other runs</span></div>
+    </div>
+    <div class="card-body">
+      {%- set W = 700 -%}{%- set H = 200 -%}{%- set L = 30 -%}{%- set B = 26 -%}{%- set T = 8 -%}
+      {%- set PH = H - B - T -%}
+      {%- set ymax = (((ov.max_day_runs if ov.max_day_runs > 4 else 4) + 3) // 4) * 4 -%}
+      {%- set n = ov.days | length -%}
+      {%- set cw = (W - L) / n -%}
+      {%- set bw = cw * 0.56 -%}
+      <div class="chart">
+        <svg viewBox="0 0 {{ W }} {{ H }}" role="img" aria-label="Runs per day for the last {{ n }} days; table view below">
+          {% for i in range(5) %}
+            {%- set v = ymax * i / 4 -%}
+            {%- set y = T + PH - PH * i / 4 -%}
+            <line class="grid-line" x1="{{ L }}" x2="{{ W }}" y1="{{ y }}" y2="{{ y }}"/>
+            <text class="axis-label" x="{{ L - 8 }}" y="{{ y + 4 }}" text-anchor="end">{{ v | int }}</text>
+          {% endfor %}
+          {% for d in ov.days %}
+            {%- set x0 = L + cw * loop.index0 -%}
+            {%- set bx = x0 + (cw - bw) / 2 -%}
+            {%- set h_pr = PH * d.prs / ymax -%}
+            {%- set h_other = PH * (d.runs - d.prs) / ymax -%}
+            {%- set base = T + PH -%}
+            {%- set r = 4 if bw > 8 else 2 -%}
+            {%- set top = base - h_pr - h_other - (2 if (d.prs and d.runs - d.prs) else 0) -%}
+            <g class="col" tabindex="0" data-day="{{ d.day }}" data-runs="{{ d.runs }}" data-prs="{{ d.prs }}" data-cost="{{ d.cost | usd }}">
+              <rect class="hit" x="{{ x0 + 1 }}" y="{{ T }}" width="{{ cw - 2 }}" height="{{ PH }}" rx="6"/>
+              {% if d.prs %}
+                {%- set y1 = base - h_pr -%}
+                {%- set rr = r if (d.runs - d.prs) == 0 and h_pr > r else 0 -%}
+                <path class="bar bar-pr" d="M{{ bx }},{{ base }}V{{ y1 + rr }}Q{{ bx }},{{ y1 }} {{ bx + rr }},{{ y1 }}H{{ bx + bw - rr }}Q{{ bx + bw }},{{ y1 }} {{ bx + bw }},{{ y1 + rr }}V{{ base }}Z"/>
+              {% endif %}
+              {% if d.runs - d.prs > 0 %}
+                {%- set b2 = base - h_pr - (2 if d.prs else 0) -%}
+                {%- set y2 = b2 - h_other -%}
+                {%- set rr = r if h_other > r else 0 -%}
+                <path class="bar bar-other" d="M{{ bx }},{{ b2 }}V{{ y2 + rr }}Q{{ bx }},{{ y2 }} {{ bx + rr }},{{ y2 }}H{{ bx + bw - rr }}Q{{ bx + bw }},{{ y2 }} {{ bx + bw }},{{ y2 + rr }}V{{ b2 }}Z"/>
+              {% endif %}
+              {% if loop.index0 % 2 == (n - 1) % 2 %}
+              <text class="axis-label" x="{{ x0 + cw / 2 }}" y="{{ H - 6 }}" text-anchor="middle">{{ d.day }}</text>
+              {% endif %}
+            </g>
+          {% endfor %}
+        </svg>
+        <div class="tooltip" hidden></div>
+      </div>
+      <details class="table-view">
+        <summary>View as table</summary>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Day</th><th class="num">Runs</th><th class="num">PRs opened</th><th class="num">Spend</th></tr></thead>
+          <tbody>{% for d in ov.days %}<tr><td>{{ d.day }}</td><td class="num">{{ d.runs }}</td><td class="num">{{ d.prs }}</td><td class="num">{{ d.cost | usd }}</td></tr>{% endfor %}</tbody>
+        </table></div>
+      </details>
+    </div>
+  </section>
+
+  <div class="stack">
+    <section class="card">
+      <div class="card-head"><h2>Outcomes</h2></div>
+      <div class="card-body">
+        {% if ov.status_counts %}
+        <div class="bars">
+          {% for s, c in ov.status_counts[:6] %}
+          <div class="bar-row">
+            <span>{{ m.status_pill(s) }}</span><span class="count">{{ c }}</span>
+            <div class="track"><div class="fill {{ s | status_tone }}" style="width: {{ (100 * c / ov.total_runs) | round(1) }}%"></div></div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}<p class="muted" style="margin:0">No runs yet.</p>{% endif %}
+      </div>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>Repositories</h2></div>
+      <div class="card-body">
+        {% if ov.repos %}
+        <div class="bars">
+          {% for repo, c in ov.repos %}
+          <div class="bar-row">
+            <a href="/dashboard/runs?repo={{ repo | urlencode }}">{{ repo }}</a><span class="count">{{ c }}</span>
+            <div class="track"><div class="fill repo" style="width: {{ (100 * c / ov.repos[0][1]) | round(1) }}%"></div></div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}<p class="muted" style="margin:0">No repositories yet.</p>{% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Recent runs</h2>
+    <a href="/dashboard/runs">View all</a>
+  </div>
+  {% if recent %}
+  <div class="table-wrap"><table>
+    {{ m.run_table_head() }}
+    <tbody>{{ m.run_rows(recent, duration_of) }}</tbody>
+  </table></div>
+  {% else %}
+  <div class="empty">
+    {{ m.icon("inbox") }}
+    <h3>No runs yet</h3>
+    <p>Open an issue on an allowlisted repository, or <a href="/dashboard/new">start a run</a> by hand.</p>
+  </div>
+  {% endif %}
+</section>
+
+</div>

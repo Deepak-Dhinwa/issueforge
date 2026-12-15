@@ -50,7 +50,7 @@ COPY requirements.txt .
 # postgresql:// URLs, and with only psycopg2 installed the migrate container
 # failed and the api never started. The count check fails the build if a
 # package here loses its pin in requirements.txt.
-ARG API_PACKAGES="fastapi uvicorn.standard. httpx celery redis packaging sqlalchemy alembic psycopg2-binary python-dotenv anthropic google-genai"
+ARG API_PACKAGES="fastapi uvicorn.standard. httpx celery redis packaging sqlalchemy alembic psycopg2-binary python-dotenv anthropic google-genai jinja2"
 RUN pattern="^($(echo $API_PACKAGES | tr ' ' '|'))==" \
     && grep -iE "$pattern" requirements.txt > /tmp/api-requirements.txt \
     && test "$(wc -l < /tmp/api-requirements.txt)" -eq "$(echo $API_PACKAGES | wc -w)" \

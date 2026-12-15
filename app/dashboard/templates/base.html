@@ -1,0 +1,41 @@
+{% import "_macros.html" as m %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Dashboard{% endblock %} · IssueForge</title>
+  <meta name="robots" content="noindex, nofollow">
+  {% block head %}{% endblock %}
+  <link rel="icon" href="/dashboard/static/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/dashboard/static/app.css?v={{ asset_v() }}">
+  <script>
+    try { var t = localStorage.getItem("issueforge-theme"); if (t) document.documentElement.dataset.theme = t; } catch (_) {}
+  </script>
+</head>
+<body>
+{% block body %}
+<div class="shell">
+  <aside class="sidebar">
+    <a class="brand" href="/dashboard">{{ m.logo() }}<span class="brand-name">Issue<span>Forge</span></span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="/dashboard" {% if nav == "overview" %}aria-current="page"{% endif %}>{{ m.icon("overview") }}<span>Overview</span></a>
+      <a href="/dashboard/runs" {% if nav == "runs" %}aria-current="page"{% endif %}>{{ m.icon("runs") }}<span>Runs</span></a>
+      <a href="/dashboard/new" {% if nav == "new" %}aria-current="page"{% endif %}>{{ m.icon("plus") }}<span>New run</span></a>
+      <a href="/dashboard/system" {% if nav == "system" %}aria-current="page"{% endif %}>{{ m.icon("system") }}<span>System</span></a>
+    </nav>
+    <div class="sidebar-foot">
+      <button type="button" class="linkish" data-theme-toggle>{{ m.icon("theme") }}<span>Toggle theme</span></button>
+      <form method="post" action="/dashboard/logout">
+        <button type="submit" class="linkish">{{ m.icon("logout") }}<span>Sign out</span></button>
+      </form>
+      <div class="version">IssueForge v{{ version }}</div>
+    </div>
+  </aside>
+  <main class="main">
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% endblock %}
+<script src="/dashboard/static/app.js?v={{ asset_v() }}" defer></script>
+</body>
+</html>

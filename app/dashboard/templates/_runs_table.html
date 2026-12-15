@@ -1,0 +1,22 @@
+{% import "_macros.html" as m %}
+<section class="card" data-live-region data-live="{{ 'true' if live else 'false' }}" data-interval="5000">
+  {% if runs %}
+  <div class="table-wrap"><table>
+    {{ m.run_table_head() }}
+    <tbody>{{ m.run_rows(runs, duration_of) }}</tbody>
+  </table></div>
+  <div class="pager">
+    <span>{{ total }} run{{ "" if total == 1 else "s" }} · page {{ page }} of {{ pages }}</span>
+    <span class="btns">
+      {% if page > 1 %}<a class="btn" href="{{ qs(page - 1) }}">Newer</a>{% endif %}
+      {% if page < pages %}<a class="btn" href="{{ qs(page + 1) }}">Older</a>{% endif %}
+    </span>
+  </div>
+  {% else %}
+  <div class="empty">
+    {{ m.icon("inbox") }}
+    <h3>No runs match</h3>
+    <p>{% if q or repo or status %}Try clearing the filters. <a href="/dashboard/runs">Show all runs</a>{% else %}Nothing has run yet. <a href="/dashboard/new">Start a run</a>{% endif %}</p>
+  </div>
+  {% endif %}
+</section>

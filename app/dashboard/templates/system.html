@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}System{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>System</h1>
+    <p>Health, models and limits for this deployment. Secrets are never shown, only whether they are set.</p>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <section class="card">
+    <div class="card-head"><h2>Health</h2></div>
+    <div class="card-body">
+      {% if health.status == "ready" %}
+        <div class="callout success">{{ m.icon("check") }}<span><b>Ready.</b> The API can reach the queue and the database.</span></div>
+      {% else %}
+        <div class="callout danger">{{ m.icon("alert") }}<span><b>Not ready.</b>{% for k, v in (health.errors or {}).items() %} {{ k }}: {{ v }}.{% endfor %}</span></div>
+      {% endif %}
+      <dl class="kv" style="margin-top:12px">
+        <dt>Queue (Redis)</dt><dd>{{ "ok" if health.redis == "ok" else "unreachable" }}</dd>
+        <dt>Database (PostgreSQL)</dt><dd>{{ "ok" if health.db == "ok" else "unreachable" }}</dd>
+        <dt>Sandbox</dt><dd>{{ health.sandbox or "–" }}</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Credentials</h2></div>
+    <div class="card-body">
+      <dl class="kv">
+        {% for name, ok in keys.items() %}
+        <dt>{{ name }}</dt><dd>{% if ok %}<span class="pill success">{{ m.icon("check") }}set</span>{% else %}<span class="pill neutral">{{ m.icon("minus") }}not set</span>{% endif %}</dd>
+        {% endfor %}
+      </dl>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><div><h2>Models</h2><div class="sub">Each agent can use its own provider and model</div></div></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Agent</th><th>Provider</th><th>Model</th></tr></thead>
+      <tbody>
+        {% for r in roles %}
+        <tr><td style="text-transform:capitalize">{{ r.role }}</td><td>{{ r.provider }}</td><td>{% if r.error %}<span class="pill danger">{{ m.icon("x") }}{{ r.error }}</span>{% else %}<code>{{ r.model }}</code>{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><div><h2>Limits per run</h2><div class="sub">Shared by all three agents</div></div></div>
+    <div class="card-body">
+      <dl class="kv">{% for k, v in limits %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
+      <div class="section-label">Allowed repositories</div>
+      {% if allowlist %}<div class="files">{% for r in allowlist %}<code>{{ r }}</code>{% endfor %}</div>
+      {% else %}<div class="callout warn">{{ m.icon("alert") }}<span>No allowlist: any repository is allowed. Set <code>AGENT_REPO_ALLOWLIST</code>.</span></div>{% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block body %}
+<div class="solo">
+  <div class="card solo-card">
+    <div class="brand">{{ m.logo() }}<span class="brand-name">Issue<span>Forge</span></span></div>
+    <p class="tagline">Issues in, pull requests out.</p>
+    {% if error %}<div class="callout danger" role="alert" style="margin-bottom:16px">{{ m.icon("alert") }}<span>{{ error }}</span></div>{% endif %}
+    <form method="post" action="/dashboard/login">
+      <input type="hidden" name="next" value="{{ next }}">
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+        <div class="hint">Set by <code>DASHBOARD_PASSWORD</code> (or <code>AGENT_API_TOKEN</code>) on the server.</div>
+      </div>
+      <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Run not found{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="3">{% endblock %}
+{% block content %}
+<div class="card"><div class="empty">
+  {{ m.icon("search") }}
+  <h3>Run not found</h3>
+  <p>No run has the id <code>{{ run_id }}</code>. If you just started it, it is waiting for the worker to pick it up. This page checks again every few seconds.</p>
+  <p><a class="btn" href="/dashboard/runs">Back to runs</a></p>
+</div></div>
+{% endblock %}

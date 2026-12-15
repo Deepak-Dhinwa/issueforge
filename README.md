@@ -231,7 +231,7 @@ sequenceDiagram
       agents never see, tracking resolution rate, false completions, the
       Reviewer's verdict and cost per resolved issue, with planner, reviewer
       and retrieval ablations. The first full run resolved all 15, with no
-      false completions, at about $0.05 per resolved issue.
+      false completions, at about $0.05 per resolved issue (the original project's run).
       <a href="#evaluation">More below.</a>
     </td>
   </tr>
@@ -281,6 +281,14 @@ curl localhost:8000/readyz      # {"status":"ready","redis":"ok","db":"ok","sand
 
 The first build takes a few minutes; it downloads a small embedding model.
 
+**On Windows or macOS (Docker Desktop)** skip the directory step and add the
+dev override, which keeps workspaces in a Docker volume, publishes no database
+ports and mounts `app/` so dashboard edits show on refresh:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d
+```
+
 **3. Connect GitHub**
 
 ```bash
@@ -297,6 +305,28 @@ updates the existing hook rather than adding another. It also takes `--list` and
 **4. Open an issue** on an allowlisted repo, or label an existing one. The agent
 acknowledges it within seconds, posts its plan once the repo is indexed and the
 baseline tests have run, and then opens the PR.
+
+**5. Watch it in the dashboard** at <http://localhost:8000/dashboard>. Sign in
+with `DASHBOARD_PASSWORD` from `.env`; without it, `AGENT_API_TOKEN` is the
+password, and with neither the dashboard stays off.
+
+| Page | What it shows |
+|---|---|
+| **Overview** | Runs, PRs, spend and run time; activity over the last 14 days; outcomes and repositories |
+| **Runs** | Every run, with search and filters by status and repository |
+| **Run** | The pipeline (plan, code, verify, review, PR) live while it runs; the plan; every Coder step and tool call; the independent test verdict; the review and its concerns |
+| **New run** | Start a run from a repository and issue number, or a pasted issue URL |
+| **System** | Health, which credentials are set (never their values), the model per agent and the limits per run |
+
+It is server-rendered by the API itself (Jinja templates, one stylesheet and
+one small script, no build step), so it adds almost nothing to the memory
+footprint. To look at it before any real run exists, load made-up runs under
+`demo/` repositories, and remove them again later:
+
+```bash
+docker exec -i issueforge-api python - < scripts/seed_demo.py
+docker exec -i issueforge-api python - --clear < scripts/seed_demo.py
+```
 
 <details>
 <summary><b>Trigger a run without webhooks</b></summary>
@@ -481,7 +511,9 @@ metrics, the planned experiments and the retrieval probes are described in
 
 ### Results
 
-One full run on 2026-12-11, every stage on. The Planner and the Reviewer ran
+These are the original Auto-SWE Agent's numbers, from the same pipeline
+IssueForge inherits; IssueForge's own eval run is still to come. One full run
+on 2026-12-11, every stage on. The Planner and the Reviewer ran
 on `gemini-3.1-pro-preview`, the Coder on `gemini-3.5-flash`, and retrieval
 used `all-MiniLM-L6-v2`.
 

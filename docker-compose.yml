@@ -83,6 +83,11 @@ x-agent-env: &agent-env
   # POST /runs rate limit: starts per window, per client, per API process.
   RUNS_RATE_LIMIT: ${RUNS_RATE_LIMIT:-10}
   RUNS_RATE_WINDOW_S: ${RUNS_RATE_WINDOW_S:-60}
+  # Dashboard login (app/dashboard). Blank password = AGENT_API_TOKEN; both
+  # blank = dashboard off.
+  DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD:-}
+  DASHBOARD_SESSION_HOURS: ${DASHBOARD_SESSION_HOURS:-12}
+  DASHBOARD_COOKIE_SECURE: ${DASHBOARD_COOKIE_SECURE:-auto}
 
   # ── Budget ────────────────────────────────────────────────────────────────
   MAX_STEPS: ${MAX_STEPS:-30}

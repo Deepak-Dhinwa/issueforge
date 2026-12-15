@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Runs{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Runs</h1>
+    <p>Every issue the agents have worked on.</p>
+  </div>
+  <a class="btn btn-primary" href="/dashboard/new">{{ m.icon("plus") }}Start a run</a>
+</div>
+
+<form class="filters" method="get" action="/dashboard/runs" role="search">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search title, repo or #issue" aria-label="Search runs">
+  <select name="repo" aria-label="Repository" onchange="this.form.submit()">
+    <option value="">All repositories</option>
+    {% for r in repos %}<option value="{{ r }}" {% if r == repo %}selected{% endif %}>{{ r }}</option>{% endfor %}
+  </select>
+  <input type="hidden" name="status" value="{{ status }}">
+  <button class="btn" type="submit">{{ m.icon("search") }}Search</button>
+</form>
+
+<div class="chips" style="margin-bottom:16px" aria-label="Filter by status">
+  {% set base_qs = ("&repo=" ~ (repo | urlencode) if repo else "") ~ ("&q=" ~ (q | urlencode) if q else "") %}
+  {% for key, label in [("", "All"), ("active", "Running"), ("completed", "PR opened"), ("failed", "Failed"), ("no_changes", "No changes")] %}
+  <a class="chip" href="/dashboard/runs?status={{ key }}{{ base_qs }}" {% if status == key %}aria-current="true"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</div>
+
+{% include "_runs_table.html" %}
+{% endblock %}

@@ -1,0 +1,179 @@
+{% import "_macros.html" as m %}
+<div data-live-region data-live="{{ 'true' if live else 'false' }}" data-interval="3000">
+
+<div class="crumbs"><a href="/dashboard/runs">Runs</a> / <a href="/dashboard/runs?repo={{ run.repo | urlencode }}">{{ run.repo }}</a> / #{{ run.issue_number }}</div>
+<div class="page-head">
+  <div style="min-width:0">
+    <div class="run-title">
+      <h1>{{ run.issue_title or ("Issue #" ~ run.issue_number) }}</h1>
+      {{ m.status_pill(run.status) }}
+      {% if live %}<span class="live-dot" data-updated>live</span>{% endif %}
+    </div>
+    <div class="run-meta">
+      <span>{{ m.icon("branch") }}<code>{{ run.branch or "–" }}</code></span>
+      <span>{{ m.icon("cpu") }}{{ run.provider or "–" }}{% if run.model %} · {{ run.model }}{% endif %}</span>
+      <span title="{{ run.started_at }}">{{ m.icon("clock") }}started {{ run.started_at | ago }} · {{ duration | duration }}</span>
+      <span>{{ m.icon("coins") }}{{ run.cost_usd | usd }} · {{ (run.input_tokens + run.output_tokens) | tokens }} tokens · {{ run.steps_used }} model calls</span>
+    </div>
+  </div>
+  <div style="display:flex; gap:8px">
+    <a class="btn" href="https://github.com/{{ run.repo }}/issues/{{ run.issue_number }}" target="_blank" rel="noopener noreferrer">{{ m.icon("external") }}Issue</a>
+    {% if run.pr_url and run.pr_url.startswith("https://") %}<a class="btn btn-primary" href="{{ run.pr_url }}" target="_blank" rel="noopener noreferrer">{{ m.icon("pr") }}Pull request #{{ run.pr_number }}</a>{% endif %}
+  </div>
+</div>
+
+{% if run.error_detail and (run.status | status_tone) != "success" %}
+<div class="callout {{ 'danger' if (run.status | status_tone) == 'danger' else 'neutral' }}" style="margin-bottom:16px">
+  {{ m.icon("alert") }}<div><b>{{ run.status | status_label }}</b><pre>{{ run.error_detail }}</pre></div>
+</div>
+{% endif %}
+
+<section class="card" style="margin-bottom:16px">
+  <div class="pipeline" role="list" aria-label="Pipeline">
+    {% for s in stages %}
+    <div class="stage {{ s.state }}" role="listitem" aria-label="{{ s.label }}: {{ s.state }}">
+      <span class="dot">{% if s.state == "done" %}{{ m.icon("check") }}{% elif s.state == "failed" %}{{ m.icon("x") }}{% else %}{{ m.icon(s.key) }}{% endif %}</span>
+      <span>{{ s.label }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="grid grid-3">
+  <div class="stack">
+
+    <section class="card">
+      <div class="card-head"><div><h2>Plan</h2><div class="sub">From the Planner, before any code changed</div></div></div>
+      <div class="card-body">
+        {% if plan %}
+          {% if plan.understanding %}<div class="section-label">Understanding</div><div class="prose"><p>{{ plan.understanding }}</p></div>{% endif %}
+          {% if plan.root_cause_hypothesis %}<div class="section-label">Root cause</div><div class="prose"><p>{{ plan.root_cause_hypothesis }}</p></div>{% endif %}
+          {% if plan.files_to_touch %}<div class="section-label">Files</div><div class="files">{% for f in plan.files_to_touch %}<code>{{ f }}</code>{% endfor %}</div>{% endif %}
+          {% if plan.plan_steps %}<div class="section-label">Steps</div><ol class="plan">{% for s in plan.plan_steps %}<li>{{ s }}</li>{% endfor %}</ol>{% endif %}
+          {% if plan.test_strategy %}<div class="section-label">Test strategy</div><div class="prose"><p>{{ plan.test_strategy }}</p></div>{% endif %}
+          {% if plan.risk_notes %}<div class="section-label">Risks</div><div class="prose"><p>{{ plan.risk_notes }}</p></div>{% endif %}
+        {% elif live %}
+          <p class="live-dot" style="margin:0">Cloning, indexing and running the baseline tests…</p>
+        {% else %}
+          <p class="muted" style="margin:0">No plan was recorded for this run.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div><h2>Coder</h2><div class="sub">Every model call and tool call, in order</div></div>
+        <span class="sub">{{ coder_steps | length }} step{{ "" if coder_steps | length == 1 else "s" }}</span>
+      </div>
+      <div class="card-body">
+        {% if coder_steps %}
+        <ol class="timeline">
+          {% for s in coder_steps %}
+          <li class="tl-item">
+            <span class="tl-dot">{{ loop.index }}</span>
+            <details id="step-{{ s.n }}">
+              <summary>
+                <span class="what">{% if s.tools %}{{ s.tools | length }} tool call{{ "" if s.tools | length == 1 else "s" }}{% elif s.stop_reason == "end_turn" %}Finished{% else %}{{ (s.stop_reason or "step") | replace("_", " ") | capitalize }}{% endif %}</span>
+                <span class="tools">{% for t in s.tools %}<span class="tool-chip {{ 'err' if t.is_error }}">{{ t.name }}</span>{% endfor %}</span>
+                <span class="tok">{{ (s.input_tokens + s.output_tokens) | tokens }} tok</span>
+              </summary>
+              <div class="tl-body">
+                {% if s.text %}<div class="tl-text">{{ s.text }}</div>{% endif %}
+                {% for t in s.tools %}
+                <div class="tool-call">
+                  <div class="tool-call-head"><code>{{ t.name }}</code>{% if t.is_error %}<span class="pill danger">{{ m.icon("x") }}error</span>{% endif %}</div>
+                  {% if t.args %}<pre class="code">{{ t.args | tojson(indent=2) }}</pre>{% endif %}
+                  {% if t.result %}<pre class="code">{{ t.result }}</pre>{% endif %}
+                </div>
+                {% endfor %}
+              </div>
+            </details>
+          </li>
+          {% endfor %}
+        </ol>
+        {% elif live %}
+          <p class="muted" style="margin:0">The Coder's steps appear here as it works.</p>
+        {% else %}
+          <p class="muted" style="margin:0">The Coder did not record any steps.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="card">
+      <div class="card-head"><div><h2>Independent tests</h2><div class="sub">Run by IssueForge itself, not the agent</div></div></div>
+      <div class="card-body">
+        {% if verify %}
+          <div class="callout {{ verify.tone }}">{{ m.icon("check" if verify.tone == "success" else "alert") }}<span><b>{{ verify.label }}</b>{% if verify.test_count is not none %} · {{ verify.test_count }} tests{% endif %}</span></div>
+          <dl class="kv" style="margin-top:12px">
+            <dt>Exit code now</dt><dd>{{ verify.exit_code }}</dd>
+            <dt>Exit code before</dt><dd>{{ "–" if verify.baseline_exit is none else verify.baseline_exit }}</dd>
+          </dl>
+          {% if verify.audit and verify.audit.verdict != "not_applicable" %}
+          <div class="section-label">Review concerns</div>
+          <div class="callout {{ verify.audit.tone }}">{{ m.icon("info") }}<span>{{ verify.audit.label }}{% if verify.audit.tests_delta is not none %} ({{ "%+d" | format(verify.audit.tests_delta) }} tests){% endif %}</span></div>
+          {% endif %}
+          {% if verify.red or verify.green %}
+          <details style="margin-top:12px"><summary class="muted" style="cursor:pointer">The Coder's own before/after output</summary>
+            {% if verify.red %}<div class="section-label">Before (red)</div><pre class="code">{{ verify.red }}</pre>{% endif %}
+            {% if verify.green %}<div class="section-label">After (green)</div><pre class="code">{{ verify.green }}</pre>{% endif %}
+          </details>
+          {% endif %}
+        {% elif live %}
+          <p class="muted" style="margin:0">Runs once the Coder is done.</p>
+        {% else %}
+          <p class="muted" style="margin:0">No verification run was recorded.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><div><h2>Review</h2><div class="sub">A second agent, in a fresh context</div></div>
+        {% if reviews | length > 1 %}<span class="sub">{{ reviews | length }} rounds</span>{% endif %}</div>
+      <div class="card-body">
+        {% if review %}
+          {% if review.review_status == "unavailable" %}
+            <div class="callout warn">{{ m.icon("alert") }}<span><b>Review unavailable.</b> Please review the PR by hand.{% if review.budget_exhausted %} The run budget ran out ({{ review.budget_exhausted }}).{% endif %}</span></div>
+          {% elif review.verdict == "approve" %}
+            <div class="callout success">{{ m.icon("check") }}<span><b>Approved</b> · {{ review.confidence }} confidence</span></div>
+          {% else %}
+            <div class="callout warn">{{ m.icon("alert") }}<span><b>Changes requested</b> · {{ review.confidence }} confidence</span></div>
+          {% endif %}
+          {% if review.summary %}<div class="prose" style="margin-top:12px"><p>{{ review.summary }}</p></div>{% endif %}
+          {% if review.concerns %}
+          <div class="section-label">Concerns</div>
+          <ul class="concerns">
+            {% for c in review.concerns %}<li class="{{ 'testable' if c in (review.testable_concerns or []) }}">{% if c in (review.testable_concerns or []) %}<span class="tag">NEEDS TEST</span>{% endif %}{{ c }}</li>{% endfor %}
+          </ul>
+          {% endif %}
+        {% elif live %}
+          <p class="muted" style="margin:0">Runs after the independent tests.</p>
+        {% else %}
+          <p class="muted" style="margin:0">No review was recorded.</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Run details</h2></div>
+      <div class="card-body">
+        <dl class="kv">
+          <dt>Run id</dt><dd><code>{{ run.id | string | truncate(13, True, "…") }}</code></dd>
+          <dt>Input tokens</dt><dd>{{ "{:,}".format(run.input_tokens) }}</dd>
+          <dt>Output tokens</dt><dd>{{ "{:,}".format(run.output_tokens) }}</dd>
+          <dt>Model calls</dt><dd>{{ run.steps_used }}</dd>
+          <dt>Cost</dt><dd>{{ run.cost_usd | usd }}</dd>
+          <dt>Started</dt><dd>{{ run.started_at.strftime("%d %b %Y, %H:%M UTC") if run.started_at else "–" }}</dd>
+          <dt>Finished</dt><dd>{{ run.finished_at.strftime("%d %b %Y, %H:%M UTC") if run.finished_at else "–" }}</dd>
+        </dl>
+        {% if tool_counts %}
+        <div class="section-label">Tools used</div>
+        <div class="files">{% for name, c in tool_counts %}<code>{{ name }} × {{ c }}</code>{% endfor %}</div>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+</div>
+
+</div>

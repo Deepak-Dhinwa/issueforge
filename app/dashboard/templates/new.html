@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}New run{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Start a run</h1>
+    <p>Point the agents at a GitHub issue. They plan, code, test, review and open a pull request.</p>
+  </div>
+</div>
+
+<div class="grid grid-3">
+  <section class="card">
+    <div class="card-body" style="padding:22px">
+      {% if error %}<div class="callout danger" role="alert" style="margin-bottom:16px">{{ m.icon("alert") }}<span>{{ error }}</span></div>{% endif %}
+      <form method="post" action="/dashboard/new">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="field">
+          <label for="repo">Repository</label>
+          <input id="repo" name="repo" type="text" value="{{ repo }}" placeholder="owner/name, or paste an issue URL" required autocomplete="off" {% if allowlist %}list="allowlist"{% endif %}>
+          {% if allowlist %}<datalist id="allowlist">{% for r in allowlist %}<option value="{{ r }}">{% endfor %}</datalist>{% endif %}
+        </div>
+        <div class="field">
+          <label for="issue">Issue number</label>
+          <input id="issue" name="issue" type="text" inputmode="numeric" value="{{ issue }}" placeholder="42">
+          <div class="hint">Leave it empty if you pasted the issue's URL above.</div>
+        </div>
+        <button class="btn btn-primary btn-block" type="submit">{{ m.icon("plus") }}Start run</button>
+      </form>
+    </div>
+  </section>
+  <aside class="stack">
+    <section class="card">
+      <div class="card-head"><h2>Before you start</h2></div>
+      <div class="card-body prose">
+        <p>{% if allowlist %}Runs are allowed on: {% for r in allowlist %}<code>{{ r }}</code>{{ ", " if not loop.last }}{% endfor %}.{% else %}No allowlist is set, so <b>any</b> repository the GitHub token can reach is allowed. Set <code>AGENT_REPO_ALLOWLIST</code> before sharing this deployment.{% endif %}</p>
+        <p>Test runs happen {% if sandbox %}in the locked-down sandbox{% else %}in the worker, without the sandbox: use only repositories you trust{% endif %}.</p>
+        <p>The run's budget limits are on the <a href="/dashboard/system">System</a> page.</p>
+      </div>
+    </section>
+  </aside>
+</div>
+{% endblock %}

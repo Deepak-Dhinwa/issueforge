@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}{{ run.repo }}#{{ run.issue_number }}{% endblock %}
+{% block content %}
+{% include "_run_live.html" %}
+{% endblock %}

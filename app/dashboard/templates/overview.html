@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Overview</h1>
+    <p>What the agents have been doing, and what it cost.</p>
+  </div>
+  <a class="btn btn-primary" href="/dashboard/new">{{ m.icon("plus") }}Start a run</a>
+</div>
+{% include "_overview_live.html" %}
+{% endblock %}
